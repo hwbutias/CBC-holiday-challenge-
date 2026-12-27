@@ -2,9 +2,9 @@
 const DEADLINE = Date.UTC(2026, 11, 27, 23, 59);
 
 const CLOCKS = {
-  morning:   { label: '9 am',  at: Date.UTC(2026, 11, 27, 9, 0),   bar: '#ffc93f' },
-  afternoon: { label: '3 pm',  at: Date.UTC(2026, 11, 27, 15, 0),  bar: '#8fd3f5' },
-  night:     { label: '11 pm', at: Date.UTC(2026, 11, 27, 23, 0),  bar: '#1d1b4d' },
+  morning:   { label: '9 am',  at: Date.UTC(2026, 11, 27, 9, 0),   bar: '#ffe4d6' },
+  afternoon: { label: '3 pm',  at: Date.UTC(2026, 11, 27, 15, 0),  bar: '#dcebf3' },
+  night:     { label: '11 pm', at: Date.UTC(2026, 11, 27, 23, 0),  bar: '#101b35' },
 };
 
 const CHALLENGES = [

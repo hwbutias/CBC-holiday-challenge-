@@ -11,7 +11,7 @@ let S = blank();
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
 if (!CLOCKS[S.sky]) S.sky = 'morning';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
-let file = null, pending = null;
+let file = null, pending = null, fresh = false;
 
 /* Prototype clock */
 let t0 = Date.now();
@@ -20,9 +20,16 @@ const left = () => {
   const m = Math.max(0, Math.ceil((DEADLINE - now()) / 6e4)), h = Math.floor(m / 60);
   return !m ? 'Closed' : h ? `${h}h ${m % 60}m left` : `${m} min left`;
 };
+const clock = () => {
+  const s = Math.max(0, Math.ceil((DEADLINE - now()) / 1e3)), p = n => String(n).padStart(2, '0');
+  return s ? `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}` : 'Closed';
+};
 const isOpen = () => now() < DEADLINE;
 const hhmm = t => new Date(t).toISOString().slice(11, 16);
-const tick = () => document.querySelectorAll('[data-left]').forEach(e => { const l = left(); if (e.textContent !== l) e.textContent = l; });
+const tick = () => {
+  document.querySelectorAll('[data-clock]').forEach(e => e.textContent = clock());
+  document.querySelectorAll('[data-left]').forEach(e => { const l = left(); if (e.textContent !== l) e.textContent = l; });
+};
 const setSky = k => {
   S.sky = k; t0 = Date.now(); save();
   document.documentElement.dataset.sky = k;
@@ -35,61 +42,67 @@ const setSky = k => {
 const slats = (x, y, w, h) => Array.from({ length: Math.floor(h / 8) }, (_, i) =>
   `<path d="M${x + 4} ${y + 7 + i * 8}h${w - 8}" stroke="var(--shut2)" stroke-width="2.5"/>`).join('');
 const pane = c => {
-  const i = c.n - 1, w = 82, h = 68, x = 45 + (i % 3) * 114, y = 192 + Math.floor(i / 3) * 82, m = x + w / 2;
+  const i = c.n - 1, w = 82, h = 52, x = 45 + (i % 3) * 114, y = 290 + Math.floor(i / 3) * 60, m = x + w / 2;
   let inside, label;
   if (c.state === 'open') {
     label = `Today: ${c.title}. ${c.when}`;
     inside = `<path class="leafL" d="M${x} ${y}l-14 -5v${h + 10}l14 -5z" fill="var(--shut)"/><path class="leafR" d="M${x + w} ${y}l14 -5v${h + 10}l-14 -5z" fill="var(--shut2)"/>
       <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--room)"/>
-      <path d="M${m + 5} ${y + h}c0-19 6-25 17-25s17 6 17 25z" fill="var(--roof)"/><circle cx="${m + 22}" cy="${y + 32}" r="10.5" fill="#4a2a1d"/><path d="M${m + 11} ${y + 30}a11 11 0 0 1 22 0q-11-6-22 0z" fill="#17101a"/>
-      <path d="M${m - 9} ${y + h - 3}l-6-20h24l6 20z" fill="#17204d"/><path d="M${x} ${y + h - 3}h${w}v3h-${w}z" fill="#8a4b20"/>
-      <text x="${x + 6}" y="${y + 20}" style="text-anchor:start;font-weight:800" font-size="17" fill="#17204d">Today</text>`;
+      <path d="M${m + 5} ${y + h}c0-16 6-22 17-22s17 6 17 22z" fill="var(--roof)"/><circle cx="${m + 22}" cy="${y + 21}" r="9.5" fill="#4a2a1d"/><path d="M${m + 12} ${y + 19}a10 10 0 0 1 20 0q-10-6-20 0z" fill="#17101a"/>
+      <path d="M${m - 9} ${y + h - 3}l-5-17h22l5 17z" fill="#101b35"/><path d="M${x} ${y + h - 3}h${w}v3h-${w}z" fill="#8a4b20"/>
+      <text x="${x + 6}" y="${y + 19}" style="text-anchor:start;font-weight:800" font-size="17" fill="#101b35">Today</text>`;
   } else if (c.state === 'closed') {
     const mine = S.user?.returning ? (c.mine ?? 'Missed') : 'Closed';
     label = `Challenge ${c.n}: ${c.title}. ${c.when}`;
     inside = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--glass)"/><path d="M${x} ${y + h}l34-${h}h20l-34 ${h}z" fill="#fff" opacity=".28"/>
-      <text x="${m}" y="${y + 35}" font-size="27" fill="var(--ink)">${c.n}</text><text x="${m}" y="${y + 55}" font-size="14" fill="var(--ink)">${mine}${c.mine && S.user?.returning ? ' pts' : ''}</text>`;
+      <text x="${m}" y="${y + 26}" font-size="25" fill="var(--ink)">${c.n}</text><text x="${m}" y="${y + 43}" font-size="14" fill="var(--ink)">${mine}${c.mine && S.user?.returning ? ' pts' : ''}</text>`;
   } else {
     label = `Challenge ${c.n}. ${c.title}`;
     inside = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--shut)"/>${slats(x, y, w, h)}<path d="M${m} ${y}v${h}" stroke="var(--shut2)" stroke-width="3"/>
-      <rect x="${m - 29}" y="${y + 22}" width="58" height="24" rx="3" fill="#fff"/><text x="${m}" y="${y + 39.5}" font-size="15" fill="#17204d">${c.day}</text>`;
+      <rect x="${m - 29}" y="${y + 14}" width="58" height="24" rx="3" fill="#fff"/><text x="${m}" y="${y + 31.5}" font-size="15" fill="#101b35">${c.day}</text>`;
   }
-  return `<a href="#challenge-${c.n}" aria-label="${esc(label)}">${inside}<rect class="frame" x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="var(--wall2)" stroke-width="3"/><path d="M${x - 5} ${y + h + 3}h${w + 10}" stroke="var(--wall2)" stroke-width="5"/></a>`;
+  return `<a href="#challenge-${c.n}" aria-label="${esc(label)}">${inside}<rect class="frame" x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="var(--line-art)" stroke-width="2.5" stroke-linejoin="round"/></a>`;
 };
-const building = () => {
-  let tiles = '';
-  for (let r = 0; r < 4; r++) {
-    const y = 128 + r * 13, inset = 46 - r * 12;
-    for (let x = 14 + inset; x < 382 - inset; x += 13) tiles += `M${x} ${y}q6.5 10 13 0`;
-  }
-  return `<svg viewBox="0 0 400 370" role="group" aria-label="The six challenges, one window each">
-  <circle cx="356" cy="52" r="46" fill="var(--sky2)"/><circle cx="356" cy="52" r="28" fill="var(--sun)"/>
-  <path d="M-1600 370V316q300-34 620-10t560-22q170-34 330-22t240 4 330-14 420 30 700 6v82z" fill="var(--far)"/>
-  <path d="M112 126V104M150 126V104M186 126V104M218 126V104M254 126V104M288 126V104" stroke="var(--roof2)" stroke-width="5"/>
-  <text x="203" y="113" font-size="126" style="font-weight:900" fill="var(--roof2)" textLength="232">CBC</text>
-  <text x="199" y="110" font-size="126" style="font-weight:900" fill="var(--sign)" textLength="232">CBC</text>
-  <path d="M28 176h344v170H28z" fill="var(--wall)"/><path d="M350 176h22v170h-22zM28 176h344v9H28z" fill="var(--wall2)"/>
-  <path d="M10 178 58 122h284l48 56z" fill="var(--roof)"/><path d="M342 122l48 56h-26l-40-56z" fill="var(--roof2)"/>
-  <path d="${tiles}" fill="none" stroke="var(--roof2)" stroke-width="2"/><path d="M55 122h290" stroke="var(--roof2)" stroke-width="6" stroke-linecap="round"/>
+const palm = (x, y, s, flip = 1) => `<g pointer-events="none" transform="translate(${x} ${y}) scale(${s * flip} ${s})"><path d="M-5 0Q-1-80 14-150l9 2Q12-78 9 0z" fill="var(--trunk)" stroke="var(--line-art)" stroke-width="2"/>
+  <g class="sway" style="--d:${-x % 5}s"><g transform="translate(18 -150)" fill="var(--leaf)" stroke="var(--line-art)" stroke-width="2" stroke-linejoin="round">${['M0 0Q-34-30-66 12-34-8 0 0z', 'M0 0Q-22-54-58-46-24-34 0 0z', 'M0 0Q6-52 36-58 18-34 0 0z', 'M0 0Q34-38 64-10 32-14 0 0z', 'M0 0Q30-8 44 32 22 8 0 0z', 'M0 0Q-26 4-36 40-18 12 0 0z'].map(d => `<path d="${d}"/>`).join('')}</g></g></g>`;
+const cloud = (x, y, s, d) => `<g class="cloud" style="--d:${d}s"><path transform="translate(${x} ${y}) scale(${s})" d="M0 0q2-14 16-13 6-17 24-13 15 3 16 15 15-3 19 11z" fill="var(--cloud)"/></g>`;
+const tiles = (x1, x2, y, rows, slope) => { let d = ''; for (let r = 0; r < rows; r++) for (let x = x1 - r * slope; x < x2 + r * slope - 6; x += 11) d += `M${x} ${y + r * 9}q5.5 7 11 0`; return d; };
+const rays = (n, a, b) => Array.from({ length: n }, (_, i) => { const t = i / n * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), e = i % 2 ? b - 6 : b; return `M${(c * a).toFixed(1)} ${(s * a).toFixed(1)}L${(c * e).toFixed(1)} ${(s * e).toFixed(1)}`; }).join('');
+const spark = `<g class="spin"><path d="${rays(20, 78, 94)}" stroke="var(--sun)" stroke-width="6" stroke-linecap="round"/></g>`;
+const building = () => `<svg viewBox="0 0 400 440" role="group" aria-label="The Balme Library at sunrise. Its six windows are the six challenges.">
+  <g transform="translate(300 262)">${spark}<circle r="70" fill="var(--sun)"/></g>
+  ${cloud(-20, 228, 1, 0)}${cloud(-190, 90, 1.5, -20)}${cloud(500, 170, 1.4, -34)}
+  <text x="198" y="124" font-size="168" style="font-weight:800" fill="var(--ink)" textLength="364" lengthAdjust="spacingAndGlyphs">CBC</text>
+  <text x="22" y="159" font-size="34" style="text-anchor:start;font-weight:700" fill="var(--ink)">Holiday Challenge</text>
+  <g class="birds" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round"><path d="M78 206q6-8 12 0 6-8 12 0"/><path d="M108 190q5-7 10 0 5-7 10 0"/><path d="M50 192q4-6 8 0 4-6 8 0"/></g>
+  <path d="M-1600 440V372q300-30 620-12t560-20q170-26 330-14t240 8 330-14 420 26 700 6v88z" fill="var(--far)"/>
+  <g stroke="var(--line-art)" stroke-width="2.5" stroke-linejoin="round">
+  <path d="M20 284h360v124H20z" fill="var(--wall)"/>
+  <path d="M8 285Q28 277 38 250H362Q372 277 392 285z" fill="var(--roof)"/><path d="${tiles(42, 128, 258, 3, 4)}${tiles(272, 352, 258, 3, 4)}" fill="none" stroke="var(--roof2)" stroke-width="2"/>
+  <path d="M182 204h36v26h-36z" fill="var(--wall)"/><path d="M193 230v-13q7-9 14 0v13z" fill="var(--shut)"/><path d="M168 205Q192 198 200 172 208 198 232 205z" fill="var(--roof)"/>
+  <path d="M138 262h124v146H138z" fill="var(--wall)"/><path d="M122 263Q147 254 157 228H243Q253 254 278 263z" fill="var(--roof)"/><path d="${tiles(162, 238, 236, 3, 5)}" fill="none" stroke="var(--roof2)" stroke-width="2"/>
+  <path d="M176 271v11M188 271v11M200 271v11M212 271v11M224 271v11" stroke-width="5" stroke="var(--shut)" stroke-linecap="round"/></g>
   ${CHALLENGES.map(pane).join('')}
-  <path d="M16 344h368v8H16z" fill="var(--wall2)"/>
-  <path d="M-12 352q2-34 22-32 8-18 24-6 16 6 10 38zM366 352q-4-26 14-28 14-16 26 2 16 6 12 26z" fill="var(--lawn2)"/>
-  <path d="M-1600 350h3600v20H-1600z" fill="var(--lawn)"/></svg>`;
-};
+  <path d="M-1600 408h3600v40H-1600z" fill="var(--lawn)"/>
+  <path d="M60 440q8-19 60-19h160q52 0 60 19z" fill="var(--pool)" stroke="var(--line-art)" stroke-width="2.5"/><path d="M236 429h62M256 435h50M112 432h44" stroke="var(--sun)" stroke-width="3" stroke-linecap="round"/>
+  ${palm(-12, 416, .92)}${palm(412, 418, .8, -1)}${palm(526, 420, 1.2, -1)}</svg>`;
 
 /* Shared pieces */
 const head = (h, p = '', back = '') => `<div class="head"><div>${back ? `<a class="back" href="#${back[0]}">Back to ${back[1]}</a>` : ''}<h1 tabindex="-1">${h}</h1>${p ? `<p>${p}</p>` : ''}</div></div>`;
 const points = () => S.user?.returning ? CHALLENGES.reduce((a, c) => a + (c.mine || 0), 0) : 0;
-const row = c => {
-  const end = c.state === 'open' ? (S.entry ? 'Sent' : `<span data-left>${left()}</span>`)
-    : c.state === 'later' ? '' : S.user?.returning ? (c.mine ? `${c.mine} pts` : 'Missed') : '';
-  return `<li class="${c.state}"><a class="row" href="#challenge-${c.n}"><span class="num">${c.n}</span><span><h3>${esc(c.title)}</h3><span class="soft small">${c.when}</span></span><span class="end">${end}</span></a></li>`;
+const status = c => c.state === 'later' ? 'later' : c.state === 'open' ? (S.entry ? 'done' : 'open') : !S.user?.returning ? 'closed' : c.mine ? 'done' : 'missed';
+const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="draw" pathLength="1" d="M5 13l5 5 9-11" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const stop = (c, i) => {
+  const s = status(c), tag = { later: 'Not open yet', open: 'Open now', done: c.state === 'open' ? 'Entry sent' : `Done, ${c.mine} points`, closed: 'Closed', missed: 'Missed' }[s];
+  return `<li class="${s}">${i < 5 ? `<svg class="path" viewBox="0 0 140 124" preserveAspectRatio="none" aria-hidden="true"><path d="M${i % 2 ? '106 0C106 70 34 54 34' : '34 0C34 70 106 54 106'} 124"/></svg>` : ''}
+    <a href="#challenge-${c.n}"><span class="stop">${s === 'done' ? TICK : c.n}</span><span><span class="tag">${tag}</span><h3>${esc(c.title)}</h3><span class="soft small">${c.when}${s === 'open' ? `, <b data-left>${left()}</b>` : ''}</span></span></a></li>`;
 };
 const progress = () => {
   if (!S.user) return '';
-  const done = CHALLENGES.filter(c => c.state === 'open' ? S.entry : S.user.returning && c.mine);
-  return `<p class="prog-t">${done.length} of 6 done</p><div class="prog" aria-hidden="true">${CHALLENGES.map(c => `<i class="${done.includes(c) ? 'done' : c.state}"></i>`).join('')}</div>`;
+  const done = CHALLENGES.filter(c => status(c) === 'done');
+  return `<p class="prog-t">${done.length} of 6 done</p><div class="prog" aria-hidden="true">${CHALLENGES.map(c => `<i class="${status(c)}"></i>`).join('')}</div>`;
 };
+const face = (n, me) => `<span class="face" aria-hidden="true">${me ? 'You' : n.replace(/[^A-Z]/g, '')}</span>`;
 const field = (id, label, attrs, hint = '', val = '') => `<div class="f"><label for="${id}">${label}</label>${hint ? `<p class="hint" id="${id}-h">${hint}</p>` : ''}<input id="${id}" name="${id}" ${attrs} value="${esc(val)}" aria-describedby="${hint ? id + '-h ' : ''}${id}-e"><p class="err" id="${id}-e"></p></div>`;
 const fail = (id, msg) => {
   $(`#${id}-e`).textContent = msg;
@@ -101,29 +114,32 @@ const needUser = to => { if (S.user) return false; pending = to; location.replac
 /* Pages */
 const P = {
   home() {
-    const u = S.user, open = isOpen();
-    const acts = !u ? `<a class="btn" href="#join">Join</a><a class="btn line" href="#signin">Sign in</a><a class="text wide" style="display:flex;align-items:center" href="#challenge-${today.n}">Read today's challenge first</a>`
-      : S.entry ? `<a class="btn wide" href="#sent">See my entry</a>`
-      : `<a class="btn" href="#submit">Submit entry</a><a class="btn line" href="#challenge-${today.n}">See brief</a>`;
+    const u = S.user, hi = { morning: 'Good morning', afternoon: 'Good afternoon', night: 'Good evening' }[S.sky];
+    const acts = !u ? '<a class="btn" href="#join">Join the challenge</a><a class="btn line" href="#signin">Sign in</a>'
+      : S.entry ? '<a class="btn" href="#sent">See my entry</a><a class="btn line" href="#challenges">All six</a>'
+      : `<a class="btn" href="#challenge-${today.n}">Continue challenge</a><a class="btn line" href="#submit">Submit</a>`;
     main.innerHTML = `<section class="hero"><div><div class="scene">${building()}</div>
-      <div class="now"><p class="when">${S.entry ? `Your entry is in. <b data-left>${left()}</b> to edit it.` : `Today's challenge: <b data-left>${left()}</b>`}</p>
-      <h1 tabindex="-1">${today.title}</h1><p class="line1">${u ? today.line : `Six holiday challenges for University of Ghana students. This is number ${today.n}.`}</p><div class="acts">${acts}</div></div></div></section>
-      <div class="wrap cols"><section><h2>All six challenges</h2>${progress()}<ul class="list">${CHALLENGES.map(row).join('')}</ul></section>
-      <section><h2>How it works</h2><div class="steps">
+      <div class="now">${u ? `<p class="when">${hi}${u.name ? `, ${esc(u.name.split(' ')[0])}` : ''}</p>` : ''}
+      <a class="today" href="#challenge-${today.n}"><span><span class="soft">Today, challenge ${today.n} of 6</span><h1 tabindex="-1">${today.title}</h1></span><span class="cd"><b data-clock>${clock()}</b><span class="soft small">to 23:59 GMT</span></span></a>
+      ${u ? progress() : ''}<div class="acts">${acts}</div></div></div></section>
+      <div class="wrap"><h2>How it works</h2><div class="steps">
       <div><h3>A window opens</h3><p>One challenge at a time, six over the holidays.</p></div>
       <div><h3>You send a link or a file</h3><p>Add a few lines on what you made and why.</p></div>
-      <div><h3>You can keep improving it</h3><p>Edit as often as you like until the deadline.</p></div></div></section></div>`;
-    if (!open) tick();
+      <div><h3>You can keep improving it</h3><p>Edit as often as you like until the deadline.</p></div></div>
+      <p style="margin-top:28px"><a class="btn line" href="#challenges">See all six challenges</a></p></div>`;
+  },
+  challenges() {
+    main.innerHTML = head('Six stops', S.user ? 'Your way through the holidays.' : 'One challenge at a time, through the holidays.') + `<div class="wrap">${progress()}<ol class="journey">${CHALLENGES.map(stop).join('')}</ol></div>`;
   },
   challenge(n) {
     const c = CHALLENGES[n - 1];
     if (!c) return P.home();
     if (c.state !== 'open') {
-      main.innerHTML = head(c.state === 'later' ? `Challenge ${c.n} is still shut` : c.title, c.state === 'later' ? `${c.title}. ${c.when}.` : c.line, ['home', 'all challenges']) +
+      main.innerHTML = head(c.state === 'later' ? `Challenge ${c.n} is still shut` : c.title, c.state === 'later' ? `${c.title}. ${c.when}.` : c.line, ['challenges', 'all challenges']) +
         `<div class="wrap"><p>${c.state === 'later' ? 'The brief appears here when the window opens.' : `${c.when}.${S.user?.returning ? (c.mine ? ` You scored ${c.mine} out of 100.` : ' You did not send an entry.') : ''}`}</p><p style="margin-top:22px"><a class="btn" href="#challenge-${today.n}">Go to today's challenge</a></p></div>`;
       return;
     }
-    main.innerHTML = head(c.title, c.line, ['home', 'all challenges']) + `<div class="wrap brief">
+    main.innerHTML = head(c.title, c.line, ['challenges', 'all challenges']) + `<div class="wrap brief">
       <section><h2>What to do</h2><ol class="tick"><li><b>Redesign the home page.</b> It is the first thing everyone sees, with the big CBC and the Join and Sign in buttons.</li><li><b>Go further if you want.</b> Sign in, the challenges list, a challenge page, the rankings or the community page.</li><li><b>Use any style.</b> Keep the spirit, flip it completely, or start from a blank page.</li><li><b>Use Claude however you like.</b> Explore directions, critique drafts, or write the prototype.</li></ol></section>
       <section><h2>What to send</h2><ul class="tick"><li><b>A picture, a link, or both.</b> PNG, JPG, WEBP or PDF up to 10 MB. Put several pages side by side in one image. Links start with https://.</li><li><b>Up to 1000 characters</b> on who you designed for and what you changed, your biggest decision and why, and how you used Claude.</li></ul></section>
       <section><h2>What the executives look for</h2><ul class="tick"><li><b>Fit.</b> It serves its audience and its purpose.</li><li><b>Clarity.</b> Join, today's challenge and the submit button are found instantly.</li><li><b>Craft.</b> Layout, type, colour and the small details.</li><li><b>Reasoning.</b> You can explain your choices.</li></ul></section>
@@ -179,19 +195,32 @@ const P = {
       const b = fail('link', link && !ok ? 'Links need to start with https:// and be a full address.' : '');
       const c = fail('about', about ? '' : 'Write a line or two about your design.');
       if (!(a && b && c)) return $(!a ? '#file' : !b ? '#link' : '#about').focus();
-      S.entry = { link, about, file: name, at: now() }; S.draft = {}; save(); location.hash = 'sent';
+      S.entry = { link, about, file: name, at: now() }; S.draft = {}; fresh = true; save(); location.hash = 'sent';
     };
   },
   sent() {
     if (!S.entry) { location.replace('#submit'); return; }
     const e = S.entry, times = ['Under 1 hour', '1–2 hours', '2–4 hours', '4–8 hours', 'Over 8 hours'];
-    main.innerHTML = head("Your entry is in", `Sent at ${hhmm(e.at)} GMT. You have <b data-left>${left()}</b> to change it.`, ['home', 'all challenges']) + `<div class="wrap"><div class="receipt"><dl>
+    main.innerHTML = `${fresh ? `<div class="cheer" aria-hidden="true"><svg viewBox="0 0 400 130"><g class="rise"><g transform="translate(200 130)">${spark}<circle r="70" fill="var(--sun)"/></g></g><path d="M-900 130h2200" stroke="var(--ink)" stroke-width="5"/></svg></div>` : ''}` + head("Your entry is in", `Sent at ${hhmm(e.at)} GMT. You have <b data-left>${left()}</b> to change it.`, ['challenges', 'all challenges']) + `<div class="wrap"><div class="receipt"><dl>
       ${e.file ? `<div><dt>File</dt><dd>${esc(e.file)}</dd></div>` : ''}${e.link ? `<div><dt>Link</dt><dd><a href="${esc(e.link)}" target="_blank" rel="noopener">${esc(e.link)}</a></dd></div>` : ''}<div><dt>About your design</dt><dd>${esc(e.about)}</dd></div></dl><a class="btn line" href="#submit">Edit my entry</a></div>
-      ${S.note ? '<h2>Thanks for the feedback</h2><p>It helps the leads tune the next challenges.</p>' : `<form id="f-note"><h2>How was it?</h2><p class="soft" style="margin:6px 0 22px">Optional. Only leads see this, and it does not affect your score.</p>
-      <fieldset class="f"><legend>How difficult was it?</legend><div class="chips">${[1, 2, 3, 4, 5].map(i => `<label><input class="hid" type="radio" name="hard" value="${i}">${i}</label>`).join('')}</div><p class="hint">1 is very easy, 5 is very hard</p></fieldset>
-      <fieldset class="f"><legend>How long did it take?</legend><div class="chips">${times.map(t => `<label><input class="hid" type="radio" name="long" value="${t}">${t}</label>`).join('')}</div></fieldset>
-      <div class="f"><label for="more">What was hard, or anything else?</label><textarea id="more" style="min-height:100px"></textarea></div><button class="btn">Send feedback</button></form>`}</div>`;
-    const f = $('#f-note'); if (f) f.onsubmit = ev => { ev.preventDefault(); S.note = true; save(); route(); };
+      <form id="f-note"></form></div>`;
+    fresh = false;
+    const ask = [
+      { q: 'So, how hard was that?', hint: '1 is very easy, 5 is very hard', opts: [1, 2, 3, 4, 5] },
+      { q: 'And how long did it take you?', opts: times },
+      { q: 'What was the hard part?', hint: 'Or anything else you want to tell us' },
+    ], f = $('#f-note');
+    const step = (i, focus) => {
+      const a = ask[i];
+      f.innerHTML = S.note || !a ? '<h2 tabindex="-1">Thanks, that helps</h2><p class="soft" style="margin-top:8px">The leads use this to tune the next challenges.</p>'
+        : `<p class="soft">Optional. Only leads see this, and it does not affect your score.</p><fieldset><legend><h2 tabindex="-1">${a.q}</h2></legend>${a.hint ? `<p class="hint">${a.hint}</p>` : ''}
+          ${a.opts ? `<div class="chips">${a.opts.map(o => `<button type="button" data-a>${o}</button>`).join('')}</div>` : `<textarea id="more" aria-label="${a.q}" style="min-height:100px"></textarea><button class="btn" style="margin-top:14px">Send feedback</button>`}</fieldset>
+          ${a.opts ? '<button type="button" class="text" data-a>Skip this one</button>' : ''}`;
+      if (focus) $('h2', f).focus();
+      f.onclick = ev => { if (ev.target.closest('[data-a]')) step(i + 1, true); };
+    };
+    step(0);
+    f.onsubmit = ev => { ev.preventDefault(); S.note = true; save(); step(3, true); };
   },
   rankings() {
     const me = points(), all = PEOPLE.map(p => ({ who: p[0], pts: p[1] }));
@@ -200,8 +229,10 @@ const P = {
     const i = all.findIndex(p => p.me), up = all[i - 1];
     const line = me ? `You are ${i + 1}th with ${me} points${up ? `, ${up.pts - me} behind ${up.who.replace(" ", "\u00a0")}` : ''}`
       : S.user ? (S.entry ? 'Your entry is in. You join the board once it is scored.' : "Send today's entry to get on the board.") : 'Three challenges scored, three to go.';
-    main.innerHTML = head('Rankings', line) + `<div class="wrap cols"><section><ol class="list rank">${all.map((p, k) => `<li class="${p.me ? 'me' : ''}"><span>${k + 1}</span><b>${p.who}</b><span>${p.pts}</span><i style="width:${p.pts / 3}%"></i></li>`).join('')}</ol></section>
-      <section><h2>How points work</h2><p style="margin:10px 0 22px">Each challenge is worth up to 100 points. Bars show points out of the 300 available so far.</p>${S.entry ? '' : `<a class="btn" href="#challenge-${today.n}">Go to today's challenge</a>`}</section></div>`;
+    main.innerHTML = head('Rankings', line) + `<div class="wrap cols"><section>
+      <ol class="podium">${all.slice(0, 3).map((p, k) => `<li class="p${k + 1}">${face(p.who, p.me)}<b>${p.who}</b><span class="soft">${p.pts}</span><span class="step">${k + 1}</span></li>`).join('')}</ol>
+      <ol class="list rank" start="4">${all.slice(3).map((p, k) => `<li class="${p.me ? 'me' : ''}"><span>${k + 4}</span>${face(p.who, p.me)}<b>${p.who}</b><span>${p.pts}</span></li>`).join('')}</ol></section>
+      <section><h2>How points work</h2><p style="margin:10px 0 22px">Each challenge is worth up to 100 points. Three have been scored, so 300 is the most anyone can have today.</p>${S.entry ? '' : `<a class="btn" href="#challenge-${today.n}">Go to today's challenge</a>`}</section></div>`;
   },
   community() {
     const posts = [...S.posts, ...POSTS];
@@ -216,7 +247,7 @@ const P = {
   },
   you() {
     if (needUser('you')) return;
-    main.innerHTML = head(S.user.name ? `Hello, ${esc(S.user.name)}` : 'Your entries', `${points()} points so far`) + `<div class="wrap"><h2>My entries</h2><ul class="list">${CHALLENGES.filter(c => c.state === 'open' || (c.state === 'closed' && S.user.returning)).map(row).join('')}</ul><h2 style="margin-top:36px">Profile</h2><p class="soft" style="margin:8px 0;overflow-wrap:anywhere">${esc(S.user.email)}</p><button class="text" id="out">Sign out</button></div>`;
+    main.innerHTML = head(S.user.name ? `Hello, ${esc(S.user.name)}` : 'Your profile', `${points()} points so far`) + `<div class="wrap"><h2>My progress</h2>${progress()}<p style="margin-top:20px"><a class="btn line" href="#challenges">See all six challenges</a></p><h2 style="margin-top:36px">Profile</h2><p class="soft" style="margin:8px 0;overflow-wrap:anywhere">${esc(S.user.email)}</p><button class="text" id="out">Sign out</button></div>`;
     $('#out').onclick = () => { S.user = null; save(); location.hash = 'home'; };
   },
 };
@@ -246,22 +277,24 @@ function auth(isNew) {
 
 /* Router and navigation */
 const ICON = {
-  home: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', rankings: 'M3 21v-8h6v8zM9 21V4h6v17zM15 21V9h6v12z',
+  home: 'M4 11 12 4l8 7v9h-6v-6h-4v6H4z', challenges: 'M6 20a2.5 2.5 0 1 0 0-.1M18 6.500a2.500 2.500 0 1 0 0-.1M8.500 20H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6', rankings: 'M3 21v-8h6v8zM9 21V4h6v17zM15 21V9h6v12z',
   community: 'M3 4h18v12H10l-5 4v-4H3z', you: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 3-7 8-7s8 2 8 7z' };
 let first = true, last = '';
 function route() {
-  const id = location.hash.slice(1) || 'home', m = id.match(/^challenge-(\d)$/);
+  const y = scrollY, id = location.hash.slice(1) || 'home', m = id.match(/^challenge-(\d)$/);
   if (id === 'main') { main.focus(); return; }
   const page = m ? 'challenge' : Object.hasOwn(P, id) ? id : 'home';
-  const tab = { challenge: 'home', submit: 'home', sent: 'home', join: '', signin: '' }[page] ?? page;
-  $('#nav').innerHTML = [['home', 'Challenges'], ['rankings', 'Rankings'], ['community', 'Community'], ['you', 'You']]
+  const tab = { challenge: 'challenges', submit: 'challenges', sent: 'challenges', join: '', signin: '' }[page] ?? page;
+  $('#nav').innerHTML = [['home', 'Home'], ['challenges', 'Challenges'], ['rankings', 'Rankings'], ['community', 'Community'], ['you', 'Profile']]
     .map(([k, t]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}</a>`).join('');
   $('#account').innerHTML = S.user || page === 'signin' ? '' : '<a href="#signin">Sign in</a>';
+  main.classList.remove('in'); void main.offsetWidth; if (!first && page !== 'submit' && last !== 'submit') main.classList.add('in');
+  document.body.dataset.page = page;
   P[page](m?.[1]);
   who();
   const h = $('#sheet-t') || $('h1', main), stay = $('#sheet') || (last === 'submit' && page === 'challenge');
   document.title = page === 'home' ? 'CBC Holiday Challenge' : `${h?.textContent || ''} · CBC Holiday Challenge`;
-  if (!first) { if (!stay) scrollTo(0, 0); h?.focus({ preventScroll: true }); }
+  if (!first) { h?.focus({ preventScroll: true }); scrollTo(0, stay ? y : 0); }
   first = false; last = page;
 }
 $('#clock').onclick = e => { const k = e.target.dataset.sky; if (k) { setSky(k); $(`#clock [data-sky=${k}]`).focus(); } };
@@ -274,6 +307,6 @@ $('#who').onclick = e => {
 $('#reset').onclick = () => { S = blank(); file = pending = null; setSky('morning'); location.hash === '#home' ? route() : location.hash = 'home'; };
 document.addEventListener('click', e => { const t = e.target.closest?.('[data-then]'); if (t) pending = t.dataset.then; });
 addEventListener('hashchange', route);
-setInterval(tick, 5000);
+setInterval(tick, 1000);
 setSky(S.sky); route();
 }

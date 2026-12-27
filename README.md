@@ -1,8 +1,8 @@
 # CBC Holiday Challenge, redesigned
 
-A working prototype for the "Redesign this site" challenge. Six challenges are six louvred windows in a building, and today's is the open one.
+A working prototype for the "Redesign this site" challenge. The idea is 9 am at Legon: the sun rises behind the Balme Library, and its six windows are the six challenges. Today's is the open one.
 
-Plain HTML, CSS and JavaScript with no build step, about 75 KB in total. To run it: `python3 -m http.server`, then open http://localhost:8000. Any static host can serve the folder as it is.
+Plain HTML, CSS and JavaScript with no build step, about 115 KB in total. To run it: `python3 -m http.server`, then open http://localhost:8000. Any static host can serve the folder as it is.
 
 - `data.js` holds the challenges, sample names, scores and posts. Only challenge 4 comes from the real brief.
 - `app.js` holds the pages and the building drawing. `style.css` holds the look; the three skies are at the top.
@@ -18,9 +18,13 @@ The prototype clock is set to Sunday 27 December 2026, so it still works after t
 | Join sits on the first screen, even at 320 x 568 | It is the first thing a new student needs |
 | Submit is fixed to the bottom of the brief | It is within thumb reach at any point |
 | Submit opens as a drawer over the brief | You keep your place, and Back or a tap outside closes it |
+| Text on orange is navy, not white | White on #F96332 is about 3:1, too faint in sunlight |
+| Fonts are cut down to the letters used and hosted here | It keeps the page small on mobile data |
 | Your rank stays pinned in the rankings | You never scroll to find yourself |
 | Reflection questions come after submitting | They are optional, so they should not delay an entry |
 | Drafts save as you type | Students get interrupted |
 | The sky changes with the time | The deadline is felt before it is read |
 
-Typeface: Gabarito, under the SIL Open Font License (`fonts/OFL.txt`).
+The library is a stylised drawing, not a measured one.
+
+Typefaces: Bricolage Grotesque and DM Sans, under the SIL Open Font License (`fonts/OFL.txt`).
