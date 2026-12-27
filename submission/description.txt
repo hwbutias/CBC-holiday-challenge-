@@ -1,9 +1,9 @@
 I designed for UG students on phones, between other things, often on small screens and limited data.
 
-The idea is 9 am at Legon. The sun rises behind the Balme Library, and its six windows are the six challenges. Today's glows, future ones stay shut with a date, and finished ones get a tick. Tap today's window and you zoom in to the brief. The sky follows Ghana time.
+The Balme Library is now the menu. Its six windows are the six challenges. Finished ones glow with your score, today's has a student at work inside, and shutters stay closed until the day. Tap today's window and you zoom in to the brief. The sky and the tower clock follow Ghana time.
 
-My biggest decision: make the picture the menu, so you find today's challenge by looking, not reading. I also chose layered 2D over real 3D. A 3D scene would make students on slow data wait for the same six windows. The whole site is about 120 KB.
+My biggest decision: make the picture the menu, so you find today by looking, not reading. I also turned down a live 3D engine. The library is modelled in 3D but delivered as pictures, so a first visit is about 180 KB on a phone.
 
-Submit opens over the brief, drafts save as you type, and reflection questions come after you submit.
+Submit opens over the brief, drafts save as you type, and your rank stays pinned.
 
-Claude suggested the windows and wrote the code. I directed the Balme sunrise, colours, type, journey and podium, and brought in critiques from Gemini and Codex. Names, scores and the other challenges are sample content.
+Claude suggested the windows, wrote the code and modelled the library in Blender. I set the Balme idea, colours, type, journey and podium, rejected a version that looked like a villa, and brought in critiques from Gemini and Codex. Names, scores and other challenges are samples.

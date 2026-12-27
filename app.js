@@ -19,7 +19,7 @@ const now = () => S.sky === 'auto' ? Date.UTC(2026, 11, 27) + Date.now() % 864e5
 const skyNow = () => { const t = new Date(now()).getUTCHours(); return t < 5 || t >= 18 ? 'night' : t < 12 ? 'morning' : t < 16 ? 'afternoon' : 'sunset'; };
 const paintSky = () => {
   const k = skyNow(), root = document.documentElement;
-  if (root.dataset.sky !== k) { root.dataset.sky = k; $('meta[name=theme-color]').content = CLOCKS[k].bar; }
+  if (root.dataset.sky !== k) { root.dataset.sky = k; $('meta[name=theme-color]').content = CLOCKS[k].bar; document.querySelectorAll('[data-art]').forEach(e => { e.src = art(e.dataset.art, k); }); }
   root.toggleAttribute('data-last-hour', DEADLINE - now() < 36e5);
 };
 const left = () => {
@@ -32,8 +32,14 @@ const clock = () => {
 };
 const isOpen = () => now() < DEADLINE;
 const hhmm = t => new Date(t).toISOString().slice(11, 16);
+// A picture that fails to load leaves no broken icon behind
+addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
+addEventListener('load', e => { if (e.target.tagName === 'IMG') e.target.style.visibility = ''; }, true);
+let minute = -1;
 const tick = () => {
   paintSky();
+  const g = $('.hands'), m = Math.floor(now() / 6e4);
+  if (g && m !== minute) { minute = m; g.innerHTML = hands(); }
   document.querySelectorAll('[data-clock]').forEach(e => e.textContent = clock());
   document.querySelectorAll('[data-left]').forEach(e => { const l = left(); if (e.textContent !== l) e.textContent = l; });
 };
@@ -43,59 +49,47 @@ const setSky = k => {
   tick();
 };
 
-/* The building: one window per challenge */
-const slats = (x, y, w, h) => Array.from({ length: Math.floor(h / 8) }, (_, i) =>
-  `<path d="M${x + 4} ${y + 7 + i * 8}h${w - 8}" stroke="var(--shut2)" stroke-width="2.5"/>`).join('');
+/* The library. The model is a picture rendered from art/render.py, one per time of day.
+   WINDOWS holds each window's corners in that picture, so the links below sit exactly on top. */
+const MODEL = { x: -52, y: 86, w: 504, h: 396 };
+const art = (kind, k = skyNow()) => kind === 'palms' ? `img/palms-${k}.webp` : `img/${k}${innerWidth > 819 ? '-l' : ''}.webp`;
 const pane = c => {
-  const i = c.n - 1, w = 82, h = 52, x = 45 + (i % 3) * 114, y = 290 + Math.floor(i / 3) * 60, m = x + w / 2;
-  let inside, label, mark = '';
-  if (c.state === 'open') {
-    label = `Today: ${c.title}. ${c.when}`;
-    inside = `<rect class="halo" x="${x - 9}" y="${y - 9}" width="${w + 18}" height="${h + 18}" rx="12" fill="var(--room)"/><path class="leafL" d="M${x} ${y}l-14 -5v${h + 10}l14 -5z" fill="var(--shut)"/><path class="leafR" d="M${x + w} ${y}l14 -5v${h + 10}l-14 -5z" fill="var(--shut2)"/>
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--room)"/><path class="beam" d="M${x} ${y}h${w}v${h}h-${w}z" fill="#fff3cf"/>
-      <path d="M${m + 5} ${y + h}c0-16 6-22 17-22s17 6 17 22z" fill="var(--roof)"/><circle cx="${m + 22}" cy="${y + 21}" r="9.5" fill="#4a2a1d"/><path d="M${m + 12} ${y + 19}a10 10 0 0 1 20 0q-10-6-20 0z" fill="#17101a"/>
-      <path d="M${m - 9} ${y + h - 3}l-5-17h22l5 17z" fill="#101b35"/><path d="M${x} ${y + h - 3}h${w}v3h-${w}z" fill="#8a4b20"/>
-      <text x="${x + 6}" y="${y + 15}" style="text-anchor:start;font-weight:700" font-size="14" fill="#101b35">Today</text><text x="${x + 6}" y="${y + 40}" style="text-anchor:start;font-weight:800" font-size="29" fill="#101b35">${c.n}</text>`;
-  } else if (c.state === 'closed') {
-    const mine = S.user?.returning ? (c.mine ?? 'Missed') : 'Closed';
-    label = `Challenge ${c.n}: ${c.title}. ${c.when}`;
-    inside = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--glass)"/><path d="M${x} ${y + h}l34-${h}h20l-34 ${h}z" fill="#fff" opacity=".28"/>
-      <text x="${m}" y="${y + 26}" font-size="25" fill="var(--ink)">${c.n}</text><text x="${m}" y="${y + 43}" font-size="14" fill="var(--ink)">${mine}${c.mine && S.user?.returning ? ' pts' : ''}</text>`;
-    if (c.mine && S.user?.returning) mark = `<circle cx="${x + w - 3}" cy="${y + 3}" r="11" fill="var(--act)" stroke="var(--line-art)" stroke-width="2.5"/><path d="M${x + w - 8} ${y + 3}l4 4 6-8" fill="none" stroke="#101b35" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
-  } else {
-    label = `Challenge ${c.n}. ${c.title}`;
-    inside = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--shut)"/>${slats(x, y, w, h)}<path d="M${m} ${y}v${h}" stroke="var(--shut2)" stroke-width="3"/>
-      <rect x="${m - 29}" y="${y + 14}" width="58" height="24" rx="3" fill="#fff"/><text x="${m}" y="${y + 31.5}" font-size="15" fill="#101b35">${c.day}</text>`;
-  }
-  return `<a href="#challenge-${c.n}" data-state="${c.state}" aria-label="${esc(label)}">${inside}${c.state === 'open' ? '' : `<path d="M${x} ${y}h${w}v6H${x + 6}v${h - 6}h-6z" fill="var(--shade)"/>`}<rect class="frame" x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="var(--line-art)" stroke-width="2.5" stroke-linejoin="round"/>${mark}</a>`;
+  const [tl, tr, , bl] = WINDOWS[c.n].map(([u, v]) => [MODEL.x + u * MODEL.w, MODEL.y + v * MODEL.h]);
+  const w = 82, h = 46, m = [(tr[0] - tl[0]) / w, (tr[1] - tl[1]) / w, (bl[0] - tl[0]) / h, (bl[1] - tl[1]) / h, ...tl].map(v => v.toFixed(4));
+  const won = c.mine && S.user?.returning, look = c.state === 'closed' && S.user?.returning ? (won ? 'won' : 'missed') : c.state;
+  const [label, text] = c.state === 'open' ? [`Today: ${c.title}. ${c.when}`, `<text x="6" y="16.5" font-size="15" class="l">Today</text><text x="5" y="42" font-size="30" class="l">${c.n}</text>`]
+    : c.state === 'closed' ? [`Challenge ${c.n}: ${c.title}. ${c.when}`, `<text x="41" y="22" font-size="24">${c.n}</text><text x="41" y="39.5" font-size="18">${S.user?.returning ? (won ? `${c.mine} pts` : 'Missed') : 'Closed'}</text>`]
+    : [`Challenge ${c.n}. ${c.title}`, `<text x="41" y="29" font-size="17.5">${c.day}</text>`];
+  return `<a href="#challenge-${c.n}" class="w-${look}" aria-label="${esc(label)}"><g transform="matrix(${m})"><rect x="-19" y="-9.5" width="120" height="66" fill="#0000"/>${c.state === 'closed' ? `<rect class="pane" width="${w}" height="${h}"/><path d="M0 0h${w}v7H6v${h - 7}H0z" fill="url(#recess)"/><path d="M50 0h15L43 ${h}H28zM70 0h5L53 ${h}h-5z" fill="#fff" opacity=".2"/>` : ''}<rect class="frame" width="${w}" height="${h}" rx="2"/>${text}
+    ${won ? '<circle cx="80" cy="3" r="10" fill="#fff"/><circle cx="80" cy="3" r="8.5" fill="#f96332"/><path d="M76 3l3 3 5-6" fill="none" stroke="#101b35" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</g></a>`;
 };
-const palm = (x, y, s, flip = 1) => `<g pointer-events="none" transform="translate(${x} ${y}) scale(${s * flip} ${s})"><path d="M-5 0Q-1-80 14-150l9 2Q12-78 9 0z" fill="var(--trunk)" stroke="var(--line-art)" stroke-width="2"/>
-  <g class="sway" style="--d:${-x % 5}s"><g transform="translate(18 -150)" fill="var(--leaf)" stroke="var(--line-art)" stroke-width="2" stroke-linejoin="round">${['M0 0Q-34-30-66 12-34-8 0 0z', 'M0 0Q-22-54-58-46-24-34 0 0z', 'M0 0Q6-52 36-58 18-34 0 0z', 'M0 0Q34-38 64-10 32-14 0 0z', 'M0 0Q30-8 44 32 22 8 0 0z', 'M0 0Q-26 4-36 40-18 12 0 0z'].map(d => `<path d="${d}"/>`).join('')}</g></g></g>`;
-const cloud = (x, y, s, d) => `<g class="cloud" style="--d:${d}s"><path transform="translate(${x} ${y}) scale(${s})" d="M0 0q2-14 16-13 6-17 24-13 15 3 16 15 15-3 19 11z" fill="var(--cloud)"/></g>`;
-const tiles = (x1, x2, y, rows, slope) => { let d = ''; for (let r = 0; r < rows; r++) for (let x = x1 - r * slope; x < x2 + r * slope - 6; x += 11) d += `M${x} ${y + r * 9}q5.5 7 11 0`; return d; };
-const rays = (n, a, b) => Array.from({ length: n }, (_, i) => { const t = i / n * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), e = i % 2 ? b - 6 : b; return `M${(c * a).toFixed(1)} ${(s * a).toFixed(1)}L${(c * e).toFixed(1)} ${(s * e).toFixed(1)}`; }).join('');
-const spark = `<g class="spin"><path d="${rays(20, 78, 94)}" stroke="var(--sun)" stroke-width="6" stroke-linecap="round"/></g>`;
-const building = () => `<svg viewBox="0 0 400 440" role="group" aria-label="The Balme Library at sunrise. Its six windows are the six challenges.">
-  <g class="far2"><g class="sunpos"><g transform="translate(300 262)">${spark}<circle r="70" fill="var(--sun)"/></g></g></g>
-  <g class="far3">${cloud(-20, 228, 1, 0)}${cloud(-190, 90, 1.5, -20)}${cloud(500, 170, 1.4, -34)}</g>
-  <text x="198" y="124" font-size="168" style="font-weight:800" fill="var(--ink)" textLength="364" lengthAdjust="spacingAndGlyphs">CBC</text>
-  <text x="22" y="159" font-size="34" style="text-anchor:start;font-weight:700" fill="var(--ink)">Holiday Challenge</text>
-  <g class="birds" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round"><path d="M78 206q6-8 12 0 6-8 12 0"/><path d="M108 190q5-7 10 0 5-7 10 0"/><path d="M50 192q4-6 8 0 4-6 8 0"/></g>
-  <path class="far1" d="M-1600 440V372q300-30 620-12t560-20q170-26 330-14t240 8 330-14 420 26 700 6v88z" fill="var(--far)"/>
-  <path class="far1" d="M-70 412c-14-26 0-50 24-48 2-26 40-34 54-10 22-8 40 10 34 58zM350 412c-8-44 6-64 30-58 10-28 52-24 58 6 28 0 36 28 22 52z" fill="var(--bush)"/>
-  <path d="M20 408h360l-22 12H-46z" fill="var(--shade)"/>
-  <g stroke="var(--line-art)" stroke-width="2.5" stroke-linejoin="round">
-  <path d="M20 284h360v124H20z" fill="var(--wall)"/><path d="M20 285h360v9H20zM122 294h16v114h-16z" fill="var(--shade)" stroke="none"/>
-  <path d="M8 285Q28 277 38 250H362Q372 277 392 285z" fill="var(--roof)"/><path d="${tiles(42, 128, 258, 3, 4)}${tiles(272, 352, 258, 3, 4)}" fill="none" stroke="var(--roof2)" stroke-width="2"/><path d="M8 285Q28 277 38 250H60Q50 277 32 285zM60 251h302l4 8H57z" fill="#fff" opacity=".16" stroke="none"/>
-  <path d="M182 204h36v26h-36z" fill="var(--wall)"/><path d="M193 230v-13q7-9 14 0v13z" fill="var(--shut)"/><path d="M168 205Q192 198 200 172 208 198 232 205z" fill="var(--roof)"/>
-  <path d="M138 262h124v146H138z" fill="var(--wall)"/><path d="M138 263h124v10H138z" fill="var(--shade)" stroke="none"/><path d="M122 263Q147 254 157 228H243Q253 254 278 263z" fill="var(--roof)"/><path d="${tiles(162, 238, 236, 3, 5)}" fill="none" stroke="var(--roof2)" stroke-width="2"/><path d="M122 263Q147 254 157 228H186Q178 254 160 263z" fill="var(--roof2)" opacity=".45" stroke="none"/><path d="M168 205Q192 198 200 172 199 198 196 205z" fill="var(--roof2)" opacity=".45" stroke="none"/>
-  <path d="M176 271v11M188 271v11M200 271v11M212 271v11M224 271v11" stroke-width="5" stroke="var(--shut)" stroke-linecap="round"/></g>
-  ${CHALLENGES.map(pane).join('')}
-  <path d="M-1600 408h3600v40H-1600z" fill="var(--lawn)"/>
-  <path d="M-6 420q-40 4-74 14h26q30-8 54-12zM412 421q-40 4-70 14h24q30-9 50-12z" fill="var(--shade)"/>
-  <g transform="translate(0 7)" pointer-events="none">${[34, 74, 112, 288, 326, 364].map((x, i) => `<path d="M${x - 19} 416q-4-13 8-14 4-10 13-6 12-4 14 8 9 4 3 12z" fill="var(--leaf)" stroke="var(--line-art)" stroke-width="2"/><circle cx="${x - 7}" cy="${407 + i % 2 * 3}" r="2.6" fill="var(--act)"/><circle cx="${x + 6}" cy="${405 + i % 3 * 2}" r="2.6" fill="var(--cloud)"/>`).join('')}</g>
-  <path d="M60 440q8-19 60-19h160q52 0 60 19z" fill="var(--pool)" stroke="var(--line-art)" stroke-width="2.5"/><path d="M236 429h62M256 435h50M112 432h44" stroke="var(--sun)" stroke-width="3" stroke-linecap="round"/>
-  <g class="near">${palm(-12, 416, .92)}${palm(412, 418, .8, -1)}${palm(526, 420, 1.2, -1)}</g></svg>`;
+const spot = k => WINDOWS[k].map(([u, v]) => [MODEL.x + u * MODEL.w, MODEL.y + v * MODEL.h]);
+/* The tower clock shows the real time in Ghana */
+const hands = () => {
+  const p = spot('clock'), t = new Date(now()), m = t.getUTCMinutes(), h = t.getUTCHours() % 12 + m / 60, r = (p[1][0] - p[0][0]) / 2;
+  return `<g transform="translate(${p[0][0] + r} ${(p[0][1] + p[2][1]) / 2}) scale(${r})" stroke="#101b35" stroke-linecap="round"><path d="M0 .1V-.5" stroke-width=".17" transform="rotate(${h * 30})"/><path d="M0 .14V-.74" stroke-width=".11" transform="rotate(${m * 6})"/><circle r=".1" fill="#f96332" stroke="none"/></g>`;
+};
+/* Light moving on the pool */
+const pool = () => {
+  const p = spot('pool'), x = p[3][0], y = p[0][1], w = p[2][0] - x, h = p[2][1] - y, i = (p[0][0] - x) / w * 100;
+  return `<div class="pool" style="left:${x / 4}%;top:${y / 4.62}%;width:${w / 4}%;height:${h / 4.62}%;clip-path:polygon(${i}% 0,${100 - i}% 0,100% 100%,0 100%)"><i></i></div>`;
+};
+/* Lamplight in today's room */
+const room = () => {
+  const p = spot(CHALLENGES.find(c => c.state === 'open').n);
+  return `<i class="room" style="left:${p[0][0] / 4}%;top:${p[0][1] / 4.62}%;width:${(p[1][0] - p[0][0]) / 4}%;height:${(p[2][1] - p[0][1]) / 4.62}%"></i>`;
+};
+const cloud = n => `<svg class="cloud c${n}" viewBox="0 0 120 50" aria-hidden="true"><path fill="url(#puff)" d="M14 44c-16 0-16-20-2-21 0-13 17-17 23-8C41-2 68-3 72 14c12-8 26 0 24 11 14-2 18 19 2 19z"/></svg>`;
+const building = () => `<div class="stage">
+  <i class="rays"></i><i class="sun"></i>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="puff" x2="0" y2="1"><stop stop-color="var(--puff)"/><stop offset="1" stop-color="var(--puff)" stop-opacity=".25"/></linearGradient><radialGradient id="lit" cy=".35" r=".8"><stop stop-color="#ffe2a0"/><stop offset=".55" stop-color="#ffbd57"/><stop offset="1" stop-color="#dd7f26"/></radialGradient><linearGradient id="recess" x2="0" y2="1"><stop stop-color="#101b35" stop-opacity=".42"/><stop offset="1" stop-color="#101b35" stop-opacity=".12"/></linearGradient></svg>
+  ${cloud(1)}${cloud(2)}${cloud(3)}
+  <svg class="word" viewBox="0 0 400 462" aria-hidden="true"><text x="199" y="103.5" font-size="150" textLength="372" lengthAdjust="spacingAndGlyphs">CBC</text>
+    <g class="birds" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"><path d="M66 156q5-6 9 0 4-6 9 0"/><path d="M50 168q3-4 6 0 3-4 6 0"/></g></svg>
+  <div class="mini"><img class="model" data-art="model" src="${art('model')}" alt="" width="504" height="396" fetchpriority="high">
+  <div class="glow"></div>${room()}${pool()}
+  <img class="palms" data-art="palms" src="${art('palms')}" alt="" width="504" height="396">
+  <svg class="panes" viewBox="0 0 400 462" role="group" aria-label="A model of the Balme Library. Its six windows are the six challenges.">${CHALLENGES.map(pane).join('')}<g class="hands" aria-hidden="true">${hands()}</g></svg></div></div>`;
 
 /* Shared pieces */
 const head = (h, p = '', back = '') => `<div class="head"><div>${back ? `<a class="back" href="#${back[0]}">Back to ${back[1]}</a>` : ''}<h1 tabindex="-1">${h}</h1>${p ? `<p>${p}</p>` : ''}</div></div>`;
@@ -105,7 +99,7 @@ const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="draw" pat
 const stop = (c, i) => {
   const s = status(c), tag = { later: 'Not open yet', open: 'Open now', done: c.state === 'open' ? 'Entry sent' : `Done, ${c.mine} points`, closed: 'Closed', missed: 'Missed' }[s];
   return `<li class="${s}">${i < 5 ? `<svg class="path" viewBox="0 0 140 124" preserveAspectRatio="none" aria-hidden="true"><path d="M${i % 2 ? '106 0C106 70 34 54 34' : '34 0C34 70 106 54 106'} 124"/></svg>` : ''}
-    <svg class="tree" viewBox="-70 -215 150 220" aria-hidden="true">${palm(0, 0, 1, i % 2 ? 1 : -1)}</svg>
+    <img class="tree" src="img/palm.webp" alt="" width="54" height="86" loading="lazy">
     <a href="#challenge-${c.n}"><span class="stop">${s === 'done' ? TICK : c.n}</span><span><span class="tag">${tag}</span><h3>${esc(c.title)}</h3><span class="soft small">${c.when}${s === 'open' ? `, <b data-left>${left()}</b>` : ''}</span></span></a></li>`;
 };
 const progress = (hi = '') => {
@@ -129,7 +123,7 @@ const P = {
     const acts = !u ? '<a class="btn" href="#join">Join the challenge</a><a class="btn line" href="#signin">Sign in</a>'
       : S.entry ? '<a class="btn" href="#sent">See my entry</a><a class="btn line" href="#challenges">All six</a>'
       : `<a class="btn" href="#challenge-${today.n}">Continue challenge</a><a class="btn line" href="#submit">Submit</a>`;
-    main.innerHTML = `<section class="hero"><div><div class="scene">${building()}<p class="note" role="status"></p></div>
+    main.innerHTML = `<section class="hero"><div><div class="scene"><i class="stars"></i><i class="stars b"></i>${building()}<p class="note" role="status"></p></div>
       <div class="now">
       <a class="today" href="#challenge-${today.n}"><span><span class="soft">Today, challenge ${today.n} of 6</span><h1 tabindex="-1">${today.title}</h1></span><span class="cd"><span>Closes in</span><b data-clock>${clock()}</b></span></a>
       ${u ? progress(`${hi}${u.name ? `, ${esc(u.name.split(' ')[0])}` : ''}. `) : ''}<div class="acts">${acts}</div></div></div></section>
@@ -212,7 +206,7 @@ const P = {
   sent() {
     if (!S.entry) { location.replace('#submit'); return; }
     const e = S.entry, times = ['Under 1 hour', '1–2 hours', '2–4 hours', '4–8 hours', 'Over 8 hours'];
-    main.innerHTML = `${fresh ? `<div class="cheer" aria-hidden="true"><svg viewBox="0 0 400 130"><g class="rise"><g transform="translate(200 130)">${spark}<circle r="70" fill="var(--sun)"/></g></g><path d="M-900 130h2200" stroke="var(--ink)" stroke-width="5"/></svg></div>` : ''}` + head("Your entry is in", `Sent at ${hhmm(e.at)} GMT. You have <b data-left>${left()}</b> to change it.`, ['challenges', 'all challenges']) + `<div class="wrap"><div class="receipt"><dl>
+    main.innerHTML = `${fresh ? `<div class="cheer" aria-hidden="true"><i class="rays"></i><i class="sun"></i></div>` : ''}` + head("Your entry is in", `Sent at ${hhmm(e.at)} GMT. You have <b data-left>${left()}</b> to change it.`, ['challenges', 'all challenges']) + `<div class="wrap"><div class="receipt"><dl>
       ${e.file ? `<div><dt>File</dt><dd>${esc(e.file)}</dd></div>` : ''}${e.link ? `<div><dt>Link</dt><dd><a href="${esc(e.link)}" target="_blank" rel="noopener">${esc(e.link)}</a></dd></div>` : ''}<div><dt>About your design</dt><dd>${esc(e.about)}</dd></div></dl><a class="btn line" href="#submit">Edit my entry</a></div>
       <form id="f-note"></form></div>`;
     fresh = false;
@@ -241,7 +235,7 @@ const P = {
     const line = me ? `You are ${i + 1}th with ${me} points${up ? `, ${up.pts - me} behind ${up.who.replace(" ", "\u00a0")}` : ''}`
       : S.user ? (S.entry ? 'Your entry is in. You join the board once it is scored.' : "Send today's entry to get on the board.") : 'Three challenges scored, three to go.';
     main.innerHTML = head('Rankings', line) + `<div class="wrap cols"><section>
-      <ol class="podium">${all.slice(0, 3).map((p, k) => `<li class="p${k + 1}">${face(p.who, p.me)}<b>${p.who}</b><span class="soft">${p.pts}</span><span class="step">${k + 1}</span></li>`).join('')}</ol>
+      <div class="pod"><ol class="podium">${all.slice(0, 3).map((p, k) => `<li class="p${k + 1}">${face(p.who, p.me)}<b>${p.who}</b><span class="soft">${p.pts}</span></li>`).join('')}</ol></div>
       <ol class="list rank" start="4">${all.slice(3).map((p, k) => `<li class="${p.me ? 'me' : ''}"><span>${k + 4}</span>${face(p.who, p.me)}<b>${p.who}</b><span>${p.pts}</span></li>`).join('')}</ol></section>
       <section><h2>How points work</h2><p style="margin:10px 0 22px">Each challenge is worth up to 100 points. Three have been scored, so 300 is the most anyone can have today.</p>${S.entry ? '' : `<a class="btn" href="#challenge-${today.n}">Go to today's challenge</a>`}</section></div>`;
   },
@@ -293,7 +287,7 @@ const ICON = {
 let first = true, last = '';
 function route() {
   const y = scrollY, id = location.hash.slice(1) || 'home', m = id.match(/^challenge-(\d)$/);
-  if (id === 'main') { main.focus(); return; }
+  if (id === 'main' && main.firstChild) { main.focus(); return; }
   const page = m ? 'challenge' : Object.hasOwn(P, id) ? id : 'home';
   const tab = { challenge: 'challenges', submit: 'challenges', sent: 'challenges', join: '', signin: '' }[page] ?? page;
   $('#nav').innerHTML = [['home', 'Home'], ['challenges', 'Challenges'], ['rankings', 'Rankings'], ['community', 'Community'], ['you', 'Profile']]
@@ -321,7 +315,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 /* Tap a window: open ones zoom in, locked ones rattle and say when they open */
 let zooming = false;
 main.addEventListener('click', e => {
-  const w = e.target.closest('.scene a');
+  const w = e.target.closest('.panes a');
   if (!w || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
   if (zooming) return;
@@ -332,11 +326,11 @@ main.addEventListener('click', e => {
     return;
   }
   if (calm.matches) return go();
-  const svg = $('.scene svg'), b = svg.getBoundingClientRect(), r = $('.frame', w).getBoundingClientRect();
+  const svg = $('.stage'), b = svg.getBoundingClientRect(), r = $('.frame', w).getBoundingClientRect();
   const x = r.x + r.width / 2 - b.x, y = r.y + r.height / 2 - b.y;
   zooming = true; svg.style.transformOrigin = `${x}px ${y}px`;
   const done = () => { zooming = false; go(); };
-  svg.animate({ transform: ['none', `translate(${b.width / 2 - x}px,${b.height / 2 - y}px) scale(4.4)`] }, { duration: 430, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished.then(done, done);
+  svg.animate({ transform: ['none', `translate(${b.width / 2 - x}px,${b.height / 2 - y}px) scale(3.6)`] }, { duration: 430, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished.then(done, done);
 });
 /* Depth: layers follow the pointer a little, on devices with a mouse */
 if (matchMedia('(hover:hover) and (pointer:fine)').matches) {
@@ -344,7 +338,7 @@ if (matchMedia('(hover:hover) and (pointer:fine)').matches) {
   main.addEventListener('pointermove', e => {
     if (calm.matches || frame) return;
     frame = requestAnimationFrame(() => {
-      frame = 0; const s = $('.scene svg'); if (!s || zooming) return;
+      frame = 0; const s = $('.stage'); if (!s || zooming) return;
       s.style.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); s.style.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3));
     });
   });

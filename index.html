@@ -9,11 +9,14 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffe4d6'/%3E%3Cpath d='M3 15 9 7h14l6 8z' fill='%23f96332'/%3E%3Cpath d='M6 15h20v11H6z' fill='%23fff'/%3E%3Cpath d='M12 18h8v8h-8z' fill='%23101b35'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script>/* Fetch the right picture for the hour before the rest of the page is ready */
+{const t=new Date().getUTCHours(),k=t<5||t>17?'night':t<12?'morning':t<16?'afternoon':'sunset',l=document.createElement('link');
+l.rel='preload';l.as='image';l.href='img/'+k+(innerWidth>819?'-l':'')+'.webp';if(!location.hash||location.hash==='#home')document.head.append(l)}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-  <a class="brand" href="#home">CBC Holiday Challenge</a>
+  <a class="brand" href="#home"><span>CBC </span>Holiday Challenge</a>
   <nav id="nav" aria-label="Main"></nav>
   <span id="account"></span>
 </header>
@@ -30,6 +33,7 @@
   </div>
 </footer>
 <noscript><p style="padding:20px">This prototype needs JavaScript turned on.</p></noscript>
+<script src="windows.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>
