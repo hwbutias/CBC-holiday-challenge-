@@ -68,7 +68,7 @@ svg{display:block}
 .mini{inset:0;transform:perspective(1100px) rotateY(calc(var(--px,0)*5deg)) rotateX(calc(var(--py,0)*-3deg));transition:transform .25s ease-out}
 .mini>*{position:absolute}
 /* Lamplight behind the blind for a finished challenge, shade over a missed one */
-.pane{fill:#0000}.w-won .pane{fill:url(#lit);opacity:.9}.w-missed .pane{fill:#1c2b52;opacity:.82}.panes .w-missed text{fill:#faf7f2}
+.pane{fill:#0000}.plate{fill:#f6efe4;stroke:#101b3533}[data-sky=night] .plate{fill:#cfd3e2}.w-won .pane{fill:url(#lit);opacity:.9}.w-missed .pane{fill:#1c2b52;opacity:.82}.panes .w-missed text{fill:#faf7f2}
 .pool{overflow:hidden;opacity:.55}.pool i{position:absolute;inset:-60% -30%;background:repeating-linear-gradient(174deg,#fff0 0 5px,#ffffffb0 6px 6.6px,#fff0 8px 13px)}
 .room{background:radial-gradient(circle at 45% 20%,#ffe3a6,#ffb95e 70%,#f39a45);mix-blend-mode:multiply;opacity:.6}[data-sky=night] .room{opacity:1}
 .mini::before{content:"";position:absolute;left:1%;right:1%;bottom:-1.6%;height:5%;border-radius:50%;background:radial-gradient(closest-side,#2a120a73,#0000)}

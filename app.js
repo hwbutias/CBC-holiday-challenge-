@@ -57,9 +57,9 @@ const pane = c => {
   const [tl, tr, , bl] = WINDOWS[c.n].map(([u, v]) => [MODEL.x + u * MODEL.w, MODEL.y + v * MODEL.h]);
   const w = 82, h = 46, m = [(tr[0] - tl[0]) / w, (tr[1] - tl[1]) / w, (bl[0] - tl[0]) / h, (bl[1] - tl[1]) / h, ...tl].map(v => v.toFixed(4));
   const won = c.mine && S.user?.returning, look = c.state === 'closed' && S.user?.returning ? (won ? 'won' : 'missed') : c.state;
-  const [label, text] = c.state === 'open' ? [`Today: ${c.title}. ${c.when}`, `<text x="6" y="16.5" font-size="15" class="l">Today</text><text x="5" y="42" font-size="30" class="l">${c.n}</text>`]
-    : c.state === 'closed' ? [`Challenge ${c.n}: ${c.title}. ${c.when}`, `<text x="41" y="22" font-size="24">${c.n}</text><text x="41" y="39.5" font-size="18">${S.user?.returning ? (won ? `${c.mine} pts` : 'Missed') : 'Closed'}</text>`]
-    : [`Challenge ${c.n}. ${c.title}`, `<text x="41" y="29" font-size="17.5">${c.day}</text>`];
+  const [label, text] = c.state === 'open' ? [`Today: ${c.title}. ${c.when}`, `<text x="6" y="17" font-size="16.5" class="l">Today</text><text x="5" y="42" font-size="30" class="l">${c.n}</text>`]
+    : c.state === 'closed' ? [`Challenge ${c.n}: ${c.title}. ${c.when}`, `<text x="41" y="21.5" font-size="24">${c.n}</text><text x="41" y="40" font-size="20">${S.user?.returning ? (won ? `${c.mine} pts` : 'Missed') : 'Closed'}</text>`]
+    : [`Challenge ${c.n}. ${c.title}`, `<rect class="plate" x="6" y="9.5" width="70" height="27" rx="2.5"/><text x="41" y="30" font-size="20.5">${c.day}</text>`];
   return `<a href="#challenge-${c.n}" class="w-${look}" aria-label="${esc(label)}"><g transform="matrix(${m})"><rect x="-19" y="-9.5" width="120" height="66" fill="#0000"/>${c.state === 'closed' ? `<rect class="pane" width="${w}" height="${h}"/><path d="M0 0h${w}v7H6v${h - 7}H0z" fill="url(#recess)"/><path d="M50 0h15L43 ${h}H28zM70 0h5L53 ${h}h-5z" fill="#fff" opacity=".2"/>` : ''}<rect class="frame" width="${w}" height="${h}" rx="2"/>${text}
     ${won ? '<circle cx="80" cy="3" r="10" fill="#fff"/><circle cx="80" cy="3" r="8.5" fill="#f96332"/><path d="M76 3l3 3 5-6" fill="none" stroke="#101b35" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</g></a>`;
 };
@@ -84,7 +84,7 @@ const building = () => `<div class="stage">
   <i class="rays"></i><i class="sun"></i>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="puff" x2="0" y2="1"><stop stop-color="var(--puff)"/><stop offset="1" stop-color="var(--puff)" stop-opacity=".25"/></linearGradient><radialGradient id="lit" cy=".35" r=".8"><stop stop-color="#ffe2a0"/><stop offset=".55" stop-color="#ffbd57"/><stop offset="1" stop-color="#dd7f26"/></radialGradient><linearGradient id="recess" x2="0" y2="1"><stop stop-color="#101b35" stop-opacity=".42"/><stop offset="1" stop-color="#101b35" stop-opacity=".12"/></linearGradient></svg>
   ${cloud(1)}${cloud(2)}${cloud(3)}
-  <svg class="word" viewBox="0 0 400 462" aria-hidden="true"><text x="199" y="103.5" font-size="150" textLength="372" lengthAdjust="spacingAndGlyphs">CBC</text>
+  <svg class="word" viewBox="0 0 400 462" aria-hidden="true"><text x="199" y="97.5" font-size="143" textLength="372" lengthAdjust="spacingAndGlyphs">CBC</text>
     <g class="birds" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"><path d="M66 156q5-6 9 0 4-6 9 0"/><path d="M50 168q3-4 6 0 3-4 6 0"/></g></svg>
   <div class="mini"><img class="model" data-art="model" src="${art('model')}" alt="" width="504" height="396" fetchpriority="high">
   <div class="glow"></div>${room()}${pool()}
