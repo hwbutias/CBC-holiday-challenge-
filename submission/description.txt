@@ -1,9 +1,11 @@
-I designed for UG students on phones, on small screens and limited data.
+What if checking today's challenge felt like returning to campus, even during the holidays?
 
-The Balme Library is now the menu. Its six windows are the six challenges. Finished ones glow with your score, today's has a student at work inside, and shutters stay closed until the day. Tap today's window and you zoom in to the brief. The sky and the tower clock follow Ghana time.
+I designed Six Windows of Legon for UG students on phones, short on time and data. I moved the tabs from the top to within thumb reach, put today's challenge and a live countdown on the home page, and made Submit slide up over the brief.
 
-My biggest decision: make the picture the menu, so you find today by looking, not reading. I also said no to a live 3D engine. The library is modelled in 3D but delivered as pictures, so a first visit is about 180 KB on a phone.
+My biggest decision: turn the Balme Library into the menu. Its six windows are the six challenges. Finished ones glow, future ones stay shuttered, and today's shows a student at work. You find today by looking, not reading. The sky and tower clock follow Ghana time.
 
-Submit opens over the brief, and drafts save as you type.
+I chose pictures of a 3D model over a live 3D engine, so a first visit is about 180 KB on a phone.
 
-Claude suggested the windows, wrote the code and modelled the library in Blender. I set the Balme idea, colours, type, journey and podium, rejected a version that looked like a villa, and brought in critiques from Gemini and Codex. Names, scores and other challenges are samples. This one shows as 4 so you can see every window state.
+Claude suggested the windows, modelled the library in Blender and wrote the code. I chose Balme, set the look, rejected a villa-like version and brought in Gemini and Codex critiques.
+
+Names, scores and other challenges are samples. This one shows as 4 to reveal every window state.
