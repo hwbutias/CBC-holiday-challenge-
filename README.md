@@ -1,0 +1,24 @@
+# CBC Holiday Challenge, redesigned
+
+A working prototype for the "Redesign this site" challenge. Six challenges are six louvred windows in a building, and today's is the open one.
+
+Plain HTML, CSS and JavaScript with no build step, about 70 KB in total. To run it: `python3 -m http.server`, then open http://localhost:8000. Any static host can serve the folder as it is.
+
+- `data.js` holds the challenges, sample names, scores and posts. Only challenge 4 comes from the real brief.
+- `app.js` holds the pages and the building drawing. `style.css` holds the look; the three skies are at the top.
+- `submission/` holds the image and description for the entry form.
+
+The prototype clock is set to Sunday 27 December 2026, so it still works after the deadline. Change the time in the footer. Sign-in accepts any six digits, and everything typed stays in the browser.
+
+## Why it is this way
+
+| Decision | Reason |
+| --- | --- |
+| The windows are the menu | Today's challenge is found by looking, not reading |
+| Join sits on the first screen, even at 320 x 568 | It is the first thing a new student needs |
+| Submit is fixed to the bottom of the brief | It is within thumb reach at any point |
+| Reflection questions come after submitting | They are optional, so they should not delay an entry |
+| Drafts save as you type | Students get interrupted |
+| The sky changes with the time | The deadline is felt before it is read |
+
+Typeface: Gabarito, under the SIL Open Font License (`fonts/OFL.txt`).
