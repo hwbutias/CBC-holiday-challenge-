@@ -85,6 +85,11 @@ const row = c => {
     : c.state === 'later' ? '' : S.user?.returning ? (c.mine ? `${c.mine} pts` : 'Missed') : '';
   return `<li class="${c.state}"><a class="row" href="#challenge-${c.n}"><span class="num">${c.n}</span><span><h3>${esc(c.title)}</h3><span class="soft small">${c.when}</span></span><span class="end">${end}</span></a></li>`;
 };
+const progress = () => {
+  if (!S.user) return '';
+  const done = CHALLENGES.filter(c => c.state === 'open' ? S.entry : S.user.returning && c.mine);
+  return `<p class="prog-t">${done.length} of 6 done</p><div class="prog" aria-hidden="true">${CHALLENGES.map(c => `<i class="${done.includes(c) ? 'done' : c.state}"></i>`).join('')}</div>`;
+};
 const field = (id, label, attrs, hint = '', val = '') => `<div class="f"><label for="${id}">${label}</label>${hint ? `<p class="hint" id="${id}-h">${hint}</p>` : ''}<input id="${id}" name="${id}" ${attrs} value="${esc(val)}" aria-describedby="${hint ? id + '-h ' : ''}${id}-e"><p class="err" id="${id}-e"></p></div>`;
 const fail = (id, msg) => {
   $(`#${id}-e`).textContent = msg;
@@ -99,11 +104,11 @@ const P = {
     const u = S.user, open = isOpen();
     const acts = !u ? `<a class="btn" href="#join">Join</a><a class="btn line" href="#signin">Sign in</a><a class="text wide" style="display:flex;align-items:center" href="#challenge-${today.n}">Read today's challenge first</a>`
       : S.entry ? `<a class="btn wide" href="#sent">See my entry</a>`
-      : `<a class="btn" href="#challenge-${today.n}">Read the brief</a><a class="btn line" href="#submit">Submit</a>`;
+      : `<a class="btn" href="#submit">Submit entry</a><a class="btn line" href="#challenge-${today.n}">See brief</a>`;
     main.innerHTML = `<section class="hero"><div><div class="scene">${building()}</div>
       <div class="now"><p class="when">${S.entry ? `Your entry is in. <b data-left>${left()}</b> to edit it.` : `Today's challenge: <b data-left>${left()}</b>`}</p>
-      <h1 tabindex="-1">${today.title}</h1><p class="line1">${today.line}</p><div class="acts">${acts}</div></div></div></section>
-      <div class="wrap cols"><section><h2>All six challenges</h2><ul class="list">${CHALLENGES.map(row).join('')}</ul></section>
+      <h1 tabindex="-1">${today.title}</h1><p class="line1">${u ? today.line : `Six holiday challenges for University of Ghana students. This is number ${today.n}.`}</p><div class="acts">${acts}</div></div></div></section>
+      <div class="wrap cols"><section><h2>All six challenges</h2>${progress()}<ul class="list">${CHALLENGES.map(row).join('')}</ul></section>
       <section><h2>How it works</h2><div class="steps">
       <div><h3>A window opens</h3><p>One challenge at a time, six over the holidays.</p></div>
       <div><h3>You send a link or a file</h3><p>Add a few lines on what you made and why.</p></div>
@@ -130,13 +135,21 @@ const P = {
   submit() {
     if (needUser('submit')) return;
     const d = { ...(S.entry || {}), ...S.draft };
-    main.innerHTML = head(S.entry ? 'Edit your entry' : 'Submit your entry', `${today.title}. <b data-left>${left()}</b>.`, [`challenge-${today.n}`, 'the brief']) + `<div class="wrap"><form id="f-submit" novalidate>
+    P.challenge(today.n);
+    const sheet = document.createElement('dialog');
+    sheet.id = 'sheet'; sheet.setAttribute('aria-labelledby', 'sheet-t');
+    sheet.innerHTML = `<div class="sheet-h"><div><h2 id="sheet-t" tabindex="-1">${S.entry ? 'Edit your entry' : 'Submit your entry'}</h2><p data-left>${left()}</p></div><button type="button" class="text" id="shut">Close</button></div><form id="f-submit" novalidate>
       <div class="f"><label for="file">Picture or document</label><p class="hint">PNG, JPG, WEBP, PDF, DOCX or PPTX, up to 10 MB</p>
       <label class="drop" id="drop"><input class="hid" type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.pptx" aria-describedby="file-e"><span id="fname"></span></label><p class="err" id="file-e"></p></div>
       <p class="or">and / or</p>
       ${field('link', 'Link', 'type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://"', 'Vercel, Netlify, GitHub Pages, Figma or similar', d.link)}
       <div class="f"><label for="about">About your design</label><p class="hint" id="about-h">Who it is for and what you changed. Your biggest decision, and why. How you used Claude.</p><textarea id="about" maxlength="1000" aria-describedby="about-h about-e">${esc(d.about)}</textarea><p class="count"><span id="saved" role="status"></span><span id="n"></span></p><p class="err" id="about-e"></p></div>
-      <button class="btn" style="width:100%">${S.entry ? 'Save changes' : 'Submit my entry'}</button><p class="hint" style="margin-top:12px">You can edit this until 23:59 GMT tonight.</p></form></div>`;
+      <button class="btn" style="width:100%">${S.entry ? 'Save changes' : 'Submit my entry'}</button><p class="hint" style="margin-top:12px">You can edit this until 23:59 GMT tonight.</p></form>`;
+    main.append(sheet); sheet.showModal(); $('#sheet-t').focus();
+    const shut = () => { location.hash = `challenge-${today.n}`; };
+    $('#shut').onclick = shut;
+    sheet.oncancel = e => { if (e.target === sheet) { e.preventDefault(); shut(); } };
+    sheet.onclick = e => { if (e.target === sheet) shut(); };
     const show = () => {
       const f = file, name = f?.name || S.entry?.file;
       $('#fname').textContent = name ? `${name}${f ? ` (${(f.size / 1048576).toFixed(1)} MB)` : ''}. Tap to change.` : 'Choose a file';
@@ -185,7 +198,7 @@ const P = {
     if (me) all.push({ who: 'You', pts: me, me: true });
     all.sort((a, b) => b.pts - a.pts);
     const i = all.findIndex(p => p.me), up = all[i - 1];
-    const line = me ? `You are ${i + 1}th with ${me} points${up ? `, ${up.pts - me} behind ${up.who}` : ''}`
+    const line = me ? `You are ${i + 1}th with ${me} points${up ? `, ${up.pts - me} behind ${up.who.replace(" ", "\u00a0")}` : ''}`
       : S.user ? (S.entry ? 'Your entry is in. You join the board once it is scored.' : "Send today's entry to get on the board.") : 'Three challenges scored, three to go.';
     main.innerHTML = head('Rankings', line) + `<div class="wrap cols"><section><ol class="list rank">${all.map((p, k) => `<li class="${p.me ? 'me' : ''}"><span>${k + 1}</span><b>${p.who}</b><span>${p.pts}</span><i style="width:${p.pts / 3}%"></i></li>`).join('')}</ol></section>
       <section><h2>How points work</h2><p style="margin:10px 0 22px">Each challenge is worth up to 100 points. Bars show points out of the 300 available so far.</p>${S.entry ? '' : `<a class="btn" href="#challenge-${today.n}">Go to today's challenge</a>`}</section></div>`;
@@ -235,7 +248,7 @@ function auth(isNew) {
 const ICON = {
   home: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', rankings: 'M3 21v-8h6v8zM9 21V4h6v17zM15 21V9h6v12z',
   community: 'M3 4h18v12H10l-5 4v-4H3z', you: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 3-7 8-7s8 2 8 7z' };
-let first = true;
+let first = true, last = '';
 function route() {
   const id = location.hash.slice(1) || 'home', m = id.match(/^challenge-(\d)$/);
   if (id === 'main') { main.focus(); return; }
@@ -245,12 +258,19 @@ function route() {
     .map(([k, t]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}</a>`).join('');
   $('#account').innerHTML = S.user || page === 'signin' ? '' : '<a href="#signin">Sign in</a>';
   P[page](m?.[1]);
-  const h = $('h1', main);
+  who();
+  const h = $('#sheet-t') || $('h1', main), stay = $('#sheet') || (last === 'submit' && page === 'challenge');
   document.title = page === 'home' ? 'CBC Holiday Challenge' : `${h?.textContent || ''} · CBC Holiday Challenge`;
-  if (!first) { scrollTo(0, 0); h?.focus({ preventScroll: true }); }
-  first = false;
+  if (!first) { if (!stay) scrollTo(0, 0); h?.focus({ preventScroll: true }); }
+  first = false; last = page;
 }
 $('#clock').onclick = e => { const k = e.target.dataset.sky; if (k) { setSky(k); $(`#clock [data-sky=${k}]`).focus(); } };
+const who = () => $('#who').innerHTML = [['', 'New visitor'], ['1', 'Signed in']].map(([v, t]) => `<button data-in="${v}" aria-pressed="${!!v === !!S.user}">${t}</button>`).join('');
+$('#who').onclick = e => {
+  const v = e.target.dataset.in; if (v === undefined) return;
+  S.user = v ? { name: '', email: 'student@example.com', returning: true } : null; save();
+  location.hash === '#home' ? (route()) : location.hash = 'home';
+};
 $('#reset').onclick = () => { S = blank(); file = pending = null; setSky('morning'); location.hash === '#home' ? route() : location.hash = 'home'; };
 document.addEventListener('click', e => { const t = e.target.closest?.('[data-then]'); if (t) pending = t.dataset.then; });
 addEventListener('hashchange', route);

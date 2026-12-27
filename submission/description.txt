@@ -2,8 +2,8 @@ I designed for UG students on phones, between other things, often on small scree
 
 I replaced the home page with a building whose six louvred windows are the six challenges. Past windows show your score, future ones stay shut with a date, and today's is open. The big CBC is now the sign on the roof. Join, Sign in and the time left all fit on the first screen.
 
-My biggest decision: make the picture the menu. You find today's challenge by seeing which window is open, not by reading a list. The sky follows the clock too, so 11 pm feels different from 9 am (try the times in the footer).
+My biggest decision: make the picture the menu. You find today's challenge by seeing which window is open, not by reading a list. The sky follows the clock (try the times in the footer).
 
-I also kept Submit fixed on the challenge page, saved drafts as you type, explained errors in plain words, and moved the reflection questions to after you submit. The site is about 70 KB.
+Submit stays fixed on the challenge page and opens over the brief. Drafts save as you type, and the reflection questions come after you submit. Your own rank stays pinned. The site is about 75 KB.
 
-I gave Claude the brief. It proposed the window idea, wrote the code and checked it at sizes from 320 px up. Names, scores and the other challenges are sample content.
+I gave Claude the brief. It proposed the windows and wrote the code. I sent back ideas like the submit drawer and pinned rank, and it built them in. Names, scores and the other challenges are sample content.
