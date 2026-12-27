@@ -1,9 +1,9 @@
 I designed for UG students on phones, between other things, often on small screens and limited data.
 
-The idea is 9 am at Legon. The sun rises behind the Balme Library, and its six windows are the six challenges. Past windows are closed, future ones stay shut with a date, and today's is open. The big CBC fills the sky. Today's challenge, a live countdown, Join and Sign in all fit on the first screen.
+The idea is 9 am at Legon. The sun rises behind the Balme Library, and its six windows are the six challenges. Today's glows, future ones stay shut with a date, and finished ones get a tick. Tap today's window and you zoom in to the brief. The sky follows Ghana time.
 
-My biggest decision: make the picture the menu. You find today's challenge by seeing which window is open, not by reading a list. The sky follows the clock (try the times in the footer).
+My biggest decision: make the picture the menu, so you find today's challenge by looking, not reading. I also chose layered 2D over real 3D. A 3D scene would make students on slow data wait for the same six windows. The whole site is about 120 KB.
 
-Challenges is a six-stop journey, Submit opens over the brief, drafts save as you type, and the reflection questions come one at a time after you submit. The site is about 115 KB.
+Submit opens over the brief, drafts save as you type, and reflection questions come after you submit.
 
-Claude suggested the six windows and wrote the code. I sent back direction: the Balme sunrise, the colours and type, the journey and the podium. Names, scores and the other challenges are sample content.
+Claude suggested the windows and wrote the code. I directed the Balme sunrise, colours, type, journey and podium, and brought in critiques from Gemini and Codex. Names, scores and the other challenges are sample content.

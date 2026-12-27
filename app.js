@@ -5,17 +5,23 @@ const main = $('#main');
 const today = CHALLENGES.find(c => c.state === 'open');
 
 /* What this device remembers */
-const KEY = 'cbc-redesign-1';
-const blank = () => ({ user: null, draft: {}, entry: null, note: null, posts: [], sky: 'morning' });
+const KEY = 'cbc-redesign-2';
+const blank = () => ({ user: null, draft: {}, entry: null, note: null, posts: [], sky: 'auto' });
 let S = blank();
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
-if (!CLOCKS[S.sky]) S.sky = 'morning';
+if (!CLOCKS[S.sky]) S.sky = 'auto';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 let file = null, pending = null, fresh = false;
 
 /* Prototype clock */
 let t0 = Date.now();
-const now = () => CLOCKS[S.sky].at + (Date.now() - t0);
+const now = () => S.sky === 'auto' ? Date.UTC(2026, 11, 27) + Date.now() % 864e5 : CLOCKS[S.sky].at + (Date.now() - t0);
+const skyNow = () => { const t = new Date(now()).getUTCHours(); return t < 5 || t >= 18 ? 'night' : t < 12 ? 'morning' : t < 16 ? 'afternoon' : 'sunset'; };
+const paintSky = () => {
+  const k = skyNow(), root = document.documentElement;
+  if (root.dataset.sky !== k) { root.dataset.sky = k; $('meta[name=theme-color]').content = CLOCKS[k].bar; }
+  root.toggleAttribute('data-last-hour', DEADLINE - now() < 36e5);
+};
 const left = () => {
   const m = Math.max(0, Math.ceil((DEADLINE - now()) / 6e4)), h = Math.floor(m / 60);
   return !m ? 'Closed' : h ? `${h}h ${m % 60}m left` : `${m} min left`;
@@ -27,13 +33,12 @@ const clock = () => {
 const isOpen = () => now() < DEADLINE;
 const hhmm = t => new Date(t).toISOString().slice(11, 16);
 const tick = () => {
+  paintSky();
   document.querySelectorAll('[data-clock]').forEach(e => e.textContent = clock());
   document.querySelectorAll('[data-left]').forEach(e => { const l = left(); if (e.textContent !== l) e.textContent = l; });
 };
 const setSky = k => {
   S.sky = k; t0 = Date.now(); save();
-  document.documentElement.dataset.sky = k;
-  $('meta[name=theme-color]').content = CLOCKS[k].bar;
   $('#clock').innerHTML = Object.entries(CLOCKS).map(([id, c]) => `<button data-sky="${id}" aria-pressed="${id === k}">${c.label}</button>`).join('');
   tick();
 };
@@ -43,25 +48,26 @@ const slats = (x, y, w, h) => Array.from({ length: Math.floor(h / 8) }, (_, i) =
   `<path d="M${x + 4} ${y + 7 + i * 8}h${w - 8}" stroke="var(--shut2)" stroke-width="2.5"/>`).join('');
 const pane = c => {
   const i = c.n - 1, w = 82, h = 52, x = 45 + (i % 3) * 114, y = 290 + Math.floor(i / 3) * 60, m = x + w / 2;
-  let inside, label;
+  let inside, label, mark = '';
   if (c.state === 'open') {
     label = `Today: ${c.title}. ${c.when}`;
-    inside = `<path class="leafL" d="M${x} ${y}l-14 -5v${h + 10}l14 -5z" fill="var(--shut)"/><path class="leafR" d="M${x + w} ${y}l14 -5v${h + 10}l-14 -5z" fill="var(--shut2)"/>
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--room)"/>
+    inside = `<rect class="halo" x="${x - 9}" y="${y - 9}" width="${w + 18}" height="${h + 18}" rx="12" fill="var(--room)"/><path class="leafL" d="M${x} ${y}l-14 -5v${h + 10}l14 -5z" fill="var(--shut)"/><path class="leafR" d="M${x + w} ${y}l14 -5v${h + 10}l-14 -5z" fill="var(--shut2)"/>
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--room)"/><path class="beam" d="M${x} ${y}h${w}v${h}h-${w}z" fill="#fff3cf"/>
       <path d="M${m + 5} ${y + h}c0-16 6-22 17-22s17 6 17 22z" fill="var(--roof)"/><circle cx="${m + 22}" cy="${y + 21}" r="9.5" fill="#4a2a1d"/><path d="M${m + 12} ${y + 19}a10 10 0 0 1 20 0q-10-6-20 0z" fill="#17101a"/>
       <path d="M${m - 9} ${y + h - 3}l-5-17h22l5 17z" fill="#101b35"/><path d="M${x} ${y + h - 3}h${w}v3h-${w}z" fill="#8a4b20"/>
-      <text x="${x + 6}" y="${y + 19}" style="text-anchor:start;font-weight:800" font-size="17" fill="#101b35">Today</text>`;
+      <text x="${x + 6}" y="${y + 15}" style="text-anchor:start;font-weight:700" font-size="14" fill="#101b35">Today</text><text x="${x + 6}" y="${y + 40}" style="text-anchor:start;font-weight:800" font-size="29" fill="#101b35">${c.n}</text>`;
   } else if (c.state === 'closed') {
     const mine = S.user?.returning ? (c.mine ?? 'Missed') : 'Closed';
     label = `Challenge ${c.n}: ${c.title}. ${c.when}`;
     inside = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--glass)"/><path d="M${x} ${y + h}l34-${h}h20l-34 ${h}z" fill="#fff" opacity=".28"/>
       <text x="${m}" y="${y + 26}" font-size="25" fill="var(--ink)">${c.n}</text><text x="${m}" y="${y + 43}" font-size="14" fill="var(--ink)">${mine}${c.mine && S.user?.returning ? ' pts' : ''}</text>`;
+    if (c.mine && S.user?.returning) mark = `<circle cx="${x + w - 3}" cy="${y + 3}" r="11" fill="var(--act)" stroke="var(--line-art)" stroke-width="2.5"/><path d="M${x + w - 8} ${y + 3}l4 4 6-8" fill="none" stroke="#101b35" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
   } else {
     label = `Challenge ${c.n}. ${c.title}`;
     inside = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--shut)"/>${slats(x, y, w, h)}<path d="M${m} ${y}v${h}" stroke="var(--shut2)" stroke-width="3"/>
       <rect x="${m - 29}" y="${y + 14}" width="58" height="24" rx="3" fill="#fff"/><text x="${m}" y="${y + 31.5}" font-size="15" fill="#101b35">${c.day}</text>`;
   }
-  return `<a href="#challenge-${c.n}" aria-label="${esc(label)}">${inside}<rect class="frame" x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="var(--line-art)" stroke-width="2.5" stroke-linejoin="round"/></a>`;
+  return `<a href="#challenge-${c.n}" data-state="${c.state}" aria-label="${esc(label)}">${inside}${c.state === 'open' ? '' : `<path d="M${x} ${y}h${w}v6H${x + 6}v${h - 6}h-6z" fill="var(--shade)"/>`}<rect class="frame" x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="var(--line-art)" stroke-width="2.5" stroke-linejoin="round"/>${mark}</a>`;
 };
 const palm = (x, y, s, flip = 1) => `<g pointer-events="none" transform="translate(${x} ${y}) scale(${s * flip} ${s})"><path d="M-5 0Q-1-80 14-150l9 2Q12-78 9 0z" fill="var(--trunk)" stroke="var(--line-art)" stroke-width="2"/>
   <g class="sway" style="--d:${-x % 5}s"><g transform="translate(18 -150)" fill="var(--leaf)" stroke="var(--line-art)" stroke-width="2" stroke-linejoin="round">${['M0 0Q-34-30-66 12-34-8 0 0z', 'M0 0Q-22-54-58-46-24-34 0 0z', 'M0 0Q6-52 36-58 18-34 0 0z', 'M0 0Q34-38 64-10 32-14 0 0z', 'M0 0Q30-8 44 32 22 8 0 0z', 'M0 0Q-26 4-36 40-18 12 0 0z'].map(d => `<path d="${d}"/>`).join('')}</g></g></g>`;
@@ -70,22 +76,26 @@ const tiles = (x1, x2, y, rows, slope) => { let d = ''; for (let r = 0; r < rows
 const rays = (n, a, b) => Array.from({ length: n }, (_, i) => { const t = i / n * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), e = i % 2 ? b - 6 : b; return `M${(c * a).toFixed(1)} ${(s * a).toFixed(1)}L${(c * e).toFixed(1)} ${(s * e).toFixed(1)}`; }).join('');
 const spark = `<g class="spin"><path d="${rays(20, 78, 94)}" stroke="var(--sun)" stroke-width="6" stroke-linecap="round"/></g>`;
 const building = () => `<svg viewBox="0 0 400 440" role="group" aria-label="The Balme Library at sunrise. Its six windows are the six challenges.">
-  <g transform="translate(300 262)">${spark}<circle r="70" fill="var(--sun)"/></g>
-  ${cloud(-20, 228, 1, 0)}${cloud(-190, 90, 1.5, -20)}${cloud(500, 170, 1.4, -34)}
+  <g class="far2"><g class="sunpos"><g transform="translate(300 262)">${spark}<circle r="70" fill="var(--sun)"/></g></g></g>
+  <g class="far3">${cloud(-20, 228, 1, 0)}${cloud(-190, 90, 1.5, -20)}${cloud(500, 170, 1.4, -34)}</g>
   <text x="198" y="124" font-size="168" style="font-weight:800" fill="var(--ink)" textLength="364" lengthAdjust="spacingAndGlyphs">CBC</text>
   <text x="22" y="159" font-size="34" style="text-anchor:start;font-weight:700" fill="var(--ink)">Holiday Challenge</text>
   <g class="birds" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round"><path d="M78 206q6-8 12 0 6-8 12 0"/><path d="M108 190q5-7 10 0 5-7 10 0"/><path d="M50 192q4-6 8 0 4-6 8 0"/></g>
-  <path d="M-1600 440V372q300-30 620-12t560-20q170-26 330-14t240 8 330-14 420 26 700 6v88z" fill="var(--far)"/>
+  <path class="far1" d="M-1600 440V372q300-30 620-12t560-20q170-26 330-14t240 8 330-14 420 26 700 6v88z" fill="var(--far)"/>
+  <path class="far1" d="M-70 412c-14-26 0-50 24-48 2-26 40-34 54-10 22-8 40 10 34 58zM350 412c-8-44 6-64 30-58 10-28 52-24 58 6 28 0 36 28 22 52z" fill="var(--bush)"/>
+  <path d="M20 408h360l-22 12H-46z" fill="var(--shade)"/>
   <g stroke="var(--line-art)" stroke-width="2.5" stroke-linejoin="round">
-  <path d="M20 284h360v124H20z" fill="var(--wall)"/>
-  <path d="M8 285Q28 277 38 250H362Q372 277 392 285z" fill="var(--roof)"/><path d="${tiles(42, 128, 258, 3, 4)}${tiles(272, 352, 258, 3, 4)}" fill="none" stroke="var(--roof2)" stroke-width="2"/>
+  <path d="M20 284h360v124H20z" fill="var(--wall)"/><path d="M20 285h360v9H20zM122 294h16v114h-16z" fill="var(--shade)" stroke="none"/>
+  <path d="M8 285Q28 277 38 250H362Q372 277 392 285z" fill="var(--roof)"/><path d="${tiles(42, 128, 258, 3, 4)}${tiles(272, 352, 258, 3, 4)}" fill="none" stroke="var(--roof2)" stroke-width="2"/><path d="M8 285Q28 277 38 250H60Q50 277 32 285zM60 251h302l4 8H57z" fill="#fff" opacity=".16" stroke="none"/>
   <path d="M182 204h36v26h-36z" fill="var(--wall)"/><path d="M193 230v-13q7-9 14 0v13z" fill="var(--shut)"/><path d="M168 205Q192 198 200 172 208 198 232 205z" fill="var(--roof)"/>
-  <path d="M138 262h124v146H138z" fill="var(--wall)"/><path d="M122 263Q147 254 157 228H243Q253 254 278 263z" fill="var(--roof)"/><path d="${tiles(162, 238, 236, 3, 5)}" fill="none" stroke="var(--roof2)" stroke-width="2"/>
+  <path d="M138 262h124v146H138z" fill="var(--wall)"/><path d="M138 263h124v10H138z" fill="var(--shade)" stroke="none"/><path d="M122 263Q147 254 157 228H243Q253 254 278 263z" fill="var(--roof)"/><path d="${tiles(162, 238, 236, 3, 5)}" fill="none" stroke="var(--roof2)" stroke-width="2"/><path d="M122 263Q147 254 157 228H186Q178 254 160 263z" fill="var(--roof2)" opacity=".45" stroke="none"/><path d="M168 205Q192 198 200 172 199 198 196 205z" fill="var(--roof2)" opacity=".45" stroke="none"/>
   <path d="M176 271v11M188 271v11M200 271v11M212 271v11M224 271v11" stroke-width="5" stroke="var(--shut)" stroke-linecap="round"/></g>
   ${CHALLENGES.map(pane).join('')}
   <path d="M-1600 408h3600v40H-1600z" fill="var(--lawn)"/>
+  <path d="M-6 420q-40 4-74 14h26q30-8 54-12zM412 421q-40 4-70 14h24q30-9 50-12z" fill="var(--shade)"/>
+  <g transform="translate(0 7)" pointer-events="none">${[34, 74, 112, 288, 326, 364].map((x, i) => `<path d="M${x - 19} 416q-4-13 8-14 4-10 13-6 12-4 14 8 9 4 3 12z" fill="var(--leaf)" stroke="var(--line-art)" stroke-width="2"/><circle cx="${x - 7}" cy="${407 + i % 2 * 3}" r="2.6" fill="var(--act)"/><circle cx="${x + 6}" cy="${405 + i % 3 * 2}" r="2.6" fill="var(--cloud)"/>`).join('')}</g>
   <path d="M60 440q8-19 60-19h160q52 0 60 19z" fill="var(--pool)" stroke="var(--line-art)" stroke-width="2.5"/><path d="M236 429h62M256 435h50M112 432h44" stroke="var(--sun)" stroke-width="3" stroke-linecap="round"/>
-  ${palm(-12, 416, .92)}${palm(412, 418, .8, -1)}${palm(526, 420, 1.2, -1)}</svg>`;
+  <g class="near">${palm(-12, 416, .92)}${palm(412, 418, .8, -1)}${palm(526, 420, 1.2, -1)}</g></svg>`;
 
 /* Shared pieces */
 const head = (h, p = '', back = '') => `<div class="head"><div>${back ? `<a class="back" href="#${back[0]}">Back to ${back[1]}</a>` : ''}<h1 tabindex="-1">${h}</h1>${p ? `<p>${p}</p>` : ''}</div></div>`;
@@ -95,12 +105,13 @@ const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="draw" pat
 const stop = (c, i) => {
   const s = status(c), tag = { later: 'Not open yet', open: 'Open now', done: c.state === 'open' ? 'Entry sent' : `Done, ${c.mine} points`, closed: 'Closed', missed: 'Missed' }[s];
   return `<li class="${s}">${i < 5 ? `<svg class="path" viewBox="0 0 140 124" preserveAspectRatio="none" aria-hidden="true"><path d="M${i % 2 ? '106 0C106 70 34 54 34' : '34 0C34 70 106 54 106'} 124"/></svg>` : ''}
+    <svg class="tree" viewBox="-70 -215 150 220" aria-hidden="true">${palm(0, 0, 1, i % 2 ? 1 : -1)}</svg>
     <a href="#challenge-${c.n}"><span class="stop">${s === 'done' ? TICK : c.n}</span><span><span class="tag">${tag}</span><h3>${esc(c.title)}</h3><span class="soft small">${c.when}${s === 'open' ? `, <b data-left>${left()}</b>` : ''}</span></span></a></li>`;
 };
-const progress = () => {
+const progress = (hi = '') => {
   if (!S.user) return '';
   const done = CHALLENGES.filter(c => status(c) === 'done');
-  return `<p class="prog-t">${done.length} of 6 done</p><div class="prog" aria-hidden="true">${CHALLENGES.map(c => `<i class="${status(c)}"></i>`).join('')}</div>`;
+  return `<p class="prog-t">${hi}${done.length} of 6 done</p><div class="prog" aria-hidden="true">${CHALLENGES.map(c => `<i class="${status(c)}"></i>`).join('')}</div>`;
 };
 const face = (n, me) => `<span class="face" aria-hidden="true">${me ? 'You' : n.replace(/[^A-Z]/g, '')}</span>`;
 const field = (id, label, attrs, hint = '', val = '') => `<div class="f"><label for="${id}">${label}</label>${hint ? `<p class="hint" id="${id}-h">${hint}</p>` : ''}<input id="${id}" name="${id}" ${attrs} value="${esc(val)}" aria-describedby="${hint ? id + '-h ' : ''}${id}-e"><p class="err" id="${id}-e"></p></div>`;
@@ -114,14 +125,14 @@ const needUser = to => { if (S.user) return false; pending = to; location.replac
 /* Pages */
 const P = {
   home() {
-    const u = S.user, hi = { morning: 'Good morning', afternoon: 'Good afternoon', night: 'Good evening' }[S.sky];
+    const u = S.user, hi = CLOCKS[skyNow()].hi;
     const acts = !u ? '<a class="btn" href="#join">Join the challenge</a><a class="btn line" href="#signin">Sign in</a>'
       : S.entry ? '<a class="btn" href="#sent">See my entry</a><a class="btn line" href="#challenges">All six</a>'
       : `<a class="btn" href="#challenge-${today.n}">Continue challenge</a><a class="btn line" href="#submit">Submit</a>`;
-    main.innerHTML = `<section class="hero"><div><div class="scene">${building()}</div>
-      <div class="now">${u ? `<p class="when">${hi}${u.name ? `, ${esc(u.name.split(' ')[0])}` : ''}</p>` : ''}
-      <a class="today" href="#challenge-${today.n}"><span><span class="soft">Today, challenge ${today.n} of 6</span><h1 tabindex="-1">${today.title}</h1></span><span class="cd"><b data-clock>${clock()}</b><span class="soft small">to 23:59 GMT</span></span></a>
-      ${u ? progress() : ''}<div class="acts">${acts}</div></div></div></section>
+    main.innerHTML = `<section class="hero"><div><div class="scene">${building()}<p class="note" role="status"></p></div>
+      <div class="now">
+      <a class="today" href="#challenge-${today.n}"><span><span class="soft">Today, challenge ${today.n} of 6</span><h1 tabindex="-1">${today.title}</h1></span><span class="cd"><span>Closes in</span><b data-clock>${clock()}</b></span></a>
+      ${u ? progress(`${hi}${u.name ? `, ${esc(u.name.split(' ')[0])}` : ''}. `) : ''}<div class="acts">${acts}</div></div></div></section>
       <div class="wrap"><h2>How it works</h2><div class="steps">
       <div><h3>A window opens</h3><p>One challenge at a time, six over the holidays.</p></div>
       <div><h3>You send a link or a file</h3><p>Add a few lines on what you made and why.</p></div>
@@ -297,15 +308,47 @@ function route() {
   if (!first) { h?.focus({ preventScroll: true }); scrollTo(0, stay ? y : 0); }
   first = false; last = page;
 }
-$('#clock').onclick = e => { const k = e.target.dataset.sky; if (k) { setSky(k); $(`#clock [data-sky=${k}]`).focus(); } };
+$('#clock').onclick = e => { const k = e.target.dataset.sky; if (k) { setSky(k); if ((location.hash || '#home') === '#home') P.home(); $(`#clock [data-sky=${k}]`).focus(); } };
 const who = () => $('#who').innerHTML = [['', 'New visitor'], ['1', 'Signed in']].map(([v, t]) => `<button data-in="${v}" aria-pressed="${!!v === !!S.user}">${t}</button>`).join('');
 $('#who').onclick = e => {
   const v = e.target.dataset.in; if (v === undefined) return;
   S.user = v ? { name: '', email: 'student@example.com', returning: true } : null; save();
   location.hash === '#home' ? (route()) : location.hash = 'home';
 };
-$('#reset').onclick = () => { S = blank(); file = pending = null; setSky('morning'); location.hash === '#home' ? route() : location.hash = 'home'; };
+$('#reset').onclick = () => { S = blank(); file = pending = null; setSky('auto'); location.hash === '#home' ? route() : location.hash = 'home'; };
 document.addEventListener('click', e => { const t = e.target.closest?.('[data-then]'); if (t) pending = t.dataset.then; });
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+/* Tap a window: open ones zoom in, locked ones rattle and say when they open */
+let zooming = false;
+main.addEventListener('click', e => {
+  const w = e.target.closest('.scene a');
+  if (!w || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  if (zooming) return;
+  const c = CHALLENGES[w.getAttribute('href').slice(-1) - 1], go = () => { location.hash = `challenge-${c.n}`; };
+  if (c.state === 'later') {
+    $('.note').textContent = c.title;
+    if (!calm.matches) w.animate({ transform: ['none', 'translateX(-3px)', 'translateX(3px)', 'translateX(-2px)', 'none'] }, 260);
+    return;
+  }
+  if (calm.matches) return go();
+  const svg = $('.scene svg'), b = svg.getBoundingClientRect(), r = $('.frame', w).getBoundingClientRect();
+  const x = r.x + r.width / 2 - b.x, y = r.y + r.height / 2 - b.y;
+  zooming = true; svg.style.transformOrigin = `${x}px ${y}px`;
+  const done = () => { zooming = false; go(); };
+  svg.animate({ transform: ['none', `translate(${b.width / 2 - x}px,${b.height / 2 - y}px) scale(4.4)`] }, { duration: 430, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished.then(done, done);
+});
+/* Depth: layers follow the pointer a little, on devices with a mouse */
+if (matchMedia('(hover:hover) and (pointer:fine)').matches) {
+  let frame = 0;
+  main.addEventListener('pointermove', e => {
+    if (calm.matches || frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0; const s = $('.scene svg'); if (!s || zooming) return;
+      s.style.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); s.style.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3));
+    });
+  });
+}
 addEventListener('hashchange', route);
 setInterval(tick, 1000);
 setSky(S.sky); route();

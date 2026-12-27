@@ -1,10 +1,13 @@
 // Everything written on the site lives here. Only challenge 4 is real; the rest is sample content.
 const DEADLINE = Date.UTC(2026, 11, 27, 23, 59);
 
+// "auto" follows the real time in Ghana (GMT). The rest are for previewing.
 const CLOCKS = {
-  morning:   { label: '9 am',  at: Date.UTC(2026, 11, 27, 9, 0),   bar: '#ffe4d6' },
-  afternoon: { label: '3 pm',  at: Date.UTC(2026, 11, 27, 15, 0),  bar: '#dcebf3' },
-  night:     { label: '11 pm', at: Date.UTC(2026, 11, 27, 23, 0),  bar: '#101b35' },
+  auto:      { label: 'Ghana time now' },
+  morning:   { label: '9 am',  at: Date.UTC(2026, 11, 27, 9, 0),   bar: '#ffe4d6', hi: 'Good morning' },
+  afternoon: { label: '2 pm',  at: Date.UTC(2026, 11, 27, 14, 0),  bar: '#dcebf3', hi: 'Good afternoon' },
+  sunset:    { label: '5 pm',  at: Date.UTC(2026, 11, 27, 17, 0),  bar: '#fbb892', hi: 'Good evening' },
+  night:     { label: '11 pm', at: Date.UTC(2026, 11, 27, 23, 0),  bar: '#101b35', hi: 'Good evening' },
 };
 
 const CHALLENGES = [
